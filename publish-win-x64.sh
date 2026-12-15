@@ -12,6 +12,19 @@ OUTDIR="dist/${RID}"
 BASE_EXE="Noted.exe"
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "${ROOT}"
+
+# WSL: its own dotnet is a Linux SDK, which can't build a WPF app, and it can't open c:/ paths.
+# Use the Windows SDK and translate Windows paths. Git Bash on Windows needs neither.
+DOTNET="dotnet"
+if command -v wslpath >/dev/null 2>&1; then
+  if command -v dotnet.exe >/dev/null 2>&1; then
+    DOTNET="dotnet.exe"
+  else
+    DOTNET="/mnt/c/Program Files/dotnet/dotnet.exe"
+  fi
+  GENERAL_DOC_SRC="$(wslpath -u "${GENERAL_DOC_SRC}")"
+fi
 
 echo "Publishing ${PROJECT} to ${OUTDIR} ..."
 
@@ -19,7 +32,7 @@ mkdir -p "${OUTDIR}"
 echo "Removing previous ${BASE_EXE} from ${OUTDIR} ..."
 rm -f "${OUTDIR}/${BASE_EXE}"
 
-dotnet publish "${PROJECT}" \
+"${DOTNET}" publish "${PROJECT}" \
   -c "${CONFIG}" \
   -r "${RID}" \
   --self-contained true \
