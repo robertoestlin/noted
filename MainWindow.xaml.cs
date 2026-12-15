@@ -1546,6 +1546,7 @@ public partial class MainWindow : Window
             SafeHttpUriLauncher.TryOpenHyperlinkUri(e.Uri);
         }));
         EnableJsonSyntaxHighlighting(editor);
+        PlainTextClipboard.Attach(editor);
         AttachSpreadsheetEditorChrome(editor);
         editor.ContextMenu = BuildEditorContextMenu(editor);
         ApplyFridayBackgroundToEditor(editor);

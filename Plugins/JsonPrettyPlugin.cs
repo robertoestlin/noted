@@ -121,6 +121,7 @@ public partial class MainWindow
         };
         editorOut.Options.HighlightCurrentLine = false;
         editorOut.SyntaxHighlighting = JsonSyntaxHighlighting.Value;
+        PlainTextClipboard.Attach(editorOut);
         var editorBorder = new Border
         {
             BorderBrush = Brushes.Gainsboro,
