@@ -92,12 +92,14 @@ sed -i "s|Text=\"${OLD}\"|Text=\"${NEW}\"|" MainWindow.xaml
 
 bash "${ROOT}/publish-win-x64.sh"
 
-if [ ! -f "${ROOT}/dist/win-x64/Noted.exe" ]; then
-  echo "error: publish did not produce dist/win-x64/Noted.exe" >&2
+EXE="dist/win-x64/Noted-${NEW}.exe"
+if [ ! -f "${ROOT}/${EXE}" ]; then
+  echo "error: publish did not produce ${EXE}" >&2
   exit 1
 fi
 
-git add MainWindow.xaml Noted.csproj dist/win-x64/Noted.exe dist/doc-packages/
+# The glob also stages the removal of the previous version's exe.
+git add -A -- MainWindow.xaml Noted.csproj 'dist/win-x64/Noted*.exe' dist/doc-packages/
 git commit -m "Publish binary for Noted ${NEW}"
 if [ "${FORCE_PUSH_TAG}" -eq 1 ]; then
   git tag -f "${TAG}"

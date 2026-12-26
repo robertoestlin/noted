@@ -21,7 +21,7 @@ You can install Noted in one of two ways:
 
 2. Use a prebuilt binary
    - Download the latest Windows `.exe` build provided with the project release.
-   - Launch `Noted.exe`.
+   - Launch `Noted-<version>.exe` (e.g. `Noted-0.14.0.exe`).
 
 ## Development
 

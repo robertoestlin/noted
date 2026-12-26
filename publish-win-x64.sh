@@ -14,6 +14,15 @@ BASE_EXE="Noted.exe"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "${ROOT}"
 
+# The published exe carries the version in its file name. Only the file is renamed: the assembly
+# itself must stay "Noted", since WPF resource URIs depend on the assembly name.
+VERSION="$(grep -m1 '<Version>' "${PROJECT}" | sed 's/.*<Version>\([^<]*\)<\/Version>.*/\1/' | tr -d '\r')"
+if [ -z "${VERSION}" ]; then
+  echo "error: could not read <Version> from ${PROJECT}" >&2
+  exit 1
+fi
+VERSIONED_EXE="Noted-${VERSION}.exe"
+
 # WSL: its own dotnet is a Linux SDK, which can't build a WPF app, and it can't open c:/ paths.
 # Use the Windows SDK and translate Windows paths. Git Bash on Windows needs neither.
 DOTNET="dotnet"
@@ -29,8 +38,8 @@ fi
 echo "Publishing ${PROJECT} to ${OUTDIR} ..."
 
 mkdir -p "${OUTDIR}"
-echo "Removing previous ${BASE_EXE} from ${OUTDIR} ..."
-rm -f "${OUTDIR}/${BASE_EXE}"
+echo "Removing previous Noted binaries from ${OUTDIR} ..."
+rm -f "${OUTDIR}/${BASE_EXE}" "${OUTDIR}"/Noted-*.exe
 
 "${DOTNET}" publish "${PROJECT}" \
   -c "${CONFIG}" \
@@ -45,12 +54,14 @@ rm -f "${OUTDIR}/${BASE_EXE}"
   -p:DebugSymbols=false \
   -o "${OUTDIR}"
 
+mv -f "${OUTDIR}/${BASE_EXE}" "${OUTDIR}/${VERSIONED_EXE}"
+
 echo
 echo "Done. Folder output:"
 echo "  ${OUTDIR}"
 echo
 echo "Main executable:"
-echo "  ${OUTDIR}/${BASE_EXE}"
+echo "  ${OUTDIR}/${VERSIONED_EXE}"
 
 DOC_PKG_DIR="${ROOT}/dist/doc-packages"
 DOC_PKG_DEST="${DOC_PKG_DIR}/noted-general.docp"

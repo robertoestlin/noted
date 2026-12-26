@@ -1,7 +1,7 @@
 # MIDI Library — Rules for Adding New Songs
 
 This folder ships bundled with the Noted application. Every `.mid` file here is
-embedded in the published `Noted.exe` (see `<Content>` in `Noted.csproj`).
+embedded in the published `Noted-<version>.exe` (see `<Content>` in `Noted.csproj`).
 
 When adding new tunes, follow these rules so they integrate cleanly with the
 existing library and pass automated verification.
