@@ -114,9 +114,11 @@ echo
 if [ "${FORCE_PUSH_TAG}" -eq 1 ]; then
   echo "Republish: remote tag must be updated."
   echo "  git push"
-  echo "  git push --force-with-lease origin ${TAG}"
+  # --force-with-lease is always rejected for tags ("stale info"): they have no remote-tracking ref.
+  echo "  git push --force origin ${TAG}"
 else
+  # Lightweight tags are skipped by --follow-tags, so the tag is pushed by name.
   echo "Push the commit and tag:"
-  echo "  git push --follow-tags"
+  echo "  git push origin HEAD ${TAG}"
 fi
 echo
