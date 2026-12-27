@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -34,36 +36,48 @@ internal static class DrawingExportPlan
 
     public static List<Output> Build(IEnumerable<DrawingExportItem> items, DrawingTabChoices choices, double pageWidthMm, double pageHeightMm)
     {
+        var printWidthPx = (int)Math.Round(pageWidthMm / 25.4 * DrawingExporter.PrintDpi);
         var outputs = new List<Output>();
-        foreach (var item in items)
+        foreach (var item in items.Where(i => i.CanExport))
         {
-            void Svg(string folder, bool grey, double minLinePt) => outputs.Add(new Output(
-                Path.Combine(folder, item.Name + ".svg"),
-                () => new UTF8Encoding(false).GetBytes(DrawingExporter.BuildSvg(item.Model!,
-                    DrawingExporter.GetRegion(item.Model!, pageWidthMm, pageHeightMm), item.Name, grey, minLinePt))));
-            void Png(string folder, bool grey) => outputs.Add(new Output(
-                Path.Combine(folder, item.Name + ".png"),
-                () => DrawingExporter.EncodePng(DrawingExporter.RenderBitmap(item.Model!,
-                    DrawingExporter.GetRegion(item.Model!, pageWidthMm, pageHeightMm), DrawingExporter.EbookWidthPx, grey))));
-            void CopyImage(string folder) => outputs.Add(new Output(
-                Path.Combine(folder, item.Name + ".png"), () => item.ImageBytes!));
-
-            var custom = choices.ExportCustom && (choices.CustomPng || choices.CustomSvg);
-            if (item.Model == null)
-            {
-                if (item.ImageBytes == null) continue;
-                if (choices.ExportPrint) CopyImage("print");
-                if (choices.ExportEbook) CopyImage("ebook");
-                if (custom) CopyImage("custom");
-                continue;
-            }
-            if (choices.ExportPrint) Svg("print", grey: true, DrawingBookScale.MinLinePt);
-            if (choices.ExportEbook) Png("ebook", grey: false);
-            if (custom && choices.CustomPng) Png("custom", choices.CustomGrey);
-            if (custom && choices.CustomSvg) Svg("custom", choices.CustomGrey, 0);
+            Add(item, "print", choices.Print, printWidthPx, DrawingBookScale.MinLinePt);
+            Add(item, "ebook", choices.Ebook, DrawingExporter.EbookWidthPx, 0);
+            Add(item, "custom", choices.Custom, DrawingExporter.EbookWidthPx, 0);
         }
         return outputs;
+
+        void Add(DrawingExportItem item, string folder, DrawingExportFormat format, int widthPx, double minLinePt)
+        {
+            if (!format.On || format.IsIncomplete) return;
+            foreach (var gray in new[] { false, true })
+            {
+                if (!(gray ? format.Gray : format.Color)) continue;
+                var path = Path.Combine(folder, item.Name + (gray ? "-gray" : ""));
+                if (item.Model is not { } model)
+                {
+                    // Only the image exists, so PNG is the only possible type.
+                    outputs.Add(new Output(path + ".png", () => gray
+                        ? DrawingExporter.EncodePng(DrawingExporter.ToGray(LoadImage(item.ImageBytes!)))
+                        : item.ImageBytes!));
+                    continue;
+                }
+                var region = DrawingExporter.GetRegion(model, pageWidthMm, pageHeightMm);
+                if (format.Svg)
+                {
+                    outputs.Add(new Output(path + ".svg", () => new UTF8Encoding(false).GetBytes(
+                        DrawingExporter.BuildSvg(model, region, item.Name, gray, minLinePt))));
+                }
+                if (format.Png)
+                {
+                    outputs.Add(new Output(path + ".png", () => DrawingExporter.EncodePng(
+                        DrawingExporter.RenderBitmap(model, region, widthPx, gray, minLinePt))));
+                }
+            }
+        }
     }
+
+    public static BitmapSource LoadImage(byte[] bytes)
+        => BitmapFrame.Create(new MemoryStream(bytes), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
 
     /// <summary>Notes shown next to a drawing, and whether any of them needs attention.</summary>
     public static (string Text, bool Warning) Describe(DrawingExportItem item, DrawingTabChoices choices, double pageWidthMm, double pageHeightMm)
@@ -72,7 +86,7 @@ internal static class DrawingExportPlan
         {
             return item.ImageBytes == null
                 ? ("The drawing's files are missing, so it can't be exported.", true)
-                : ("No drawing data. The existing PNG is copied as it is.", true);
+                : ("No drawing data, so only PNG is possible, in its original size.", true);
         }
 
         var region = DrawingExporter.GetRegion(item.Model, pageWidthMm, pageHeightMm);
@@ -88,24 +102,51 @@ internal static class DrawingExportPlan
             warning = true;
         }
 
-        if (!double.IsInfinity(item.Model.SmallestTextPx))
-        {
-            var pt = item.Model.SmallestTextPx * region.PtPerPx;
-            notes.Add($"Smallest text prints at {pt:0.0} pt.");
-            if (choices.ExportPrint && Math.Round(pt, 1) < DrawingBookScale.GoodTextPt)
-            {
-                notes.Add(Math.Round(pt, 1) < DrawingBookScale.MinTextPt ? "Too small for print!" : "A bit small for print.");
-                warning = true;
-            }
-            // Same relative size as 8 pt on the standard page: about 44 px of an 1,800 px wide image.
-            var ebookPx = item.Model.SmallestTextPx * DrawingExporter.EbookWidthPx / region.Rect.Width;
-            if (choices.ExportEbook && ebookPx < 44)
-            {
-                notes.Add("Hard to read on a phone.");
-                warning = true;
-            }
-        }
-        return (string.Join(" ", notes), warning);
+        var (textNote, textTooSmall) = DescribeText(item.Model.Texts, region, choices);
+        if (textNote.Length > 0)
+            notes.Add(textNote);
+        return (string.Join("\n", notes), warning || textTooSmall);
+    }
+
+    /// <summary>Compares font sizes as the user sees them in the drawing with what the chosen formats
+    /// need, and names the texts that have to change.</summary>
+    private static (string Text, bool TooSmall) DescribeText(List<DrawingText> texts, DrawingExportRegion region, DrawingTabChoices choices)
+    {
+        if (texts.Count == 0)
+            return ("", false);
+
+        // The e-book limit is the same relative size as 8 pt on the standard page: 44 of 1,800 px.
+        var printSize = DrawingBookScale.GoodTextPt / region.PtPerPx;
+        var phoneSize = 44 * region.Rect.Width / DrawingExporter.EbookWidthPx;
+        var smallest = texts.Min(t => t.FontSize);
+        // Differences that disappear when rounded to 0.1 pt are not worth a warning.
+        var badPrint = choices.Print.On && Math.Round(smallest * region.PtPerPx, 1) < DrawingBookScale.GoodTextPt;
+        var badPhone = choices.Ebook.On && smallest < phoneSize;
+        if (!badPrint && !badPhone)
+            return ($"Smallest font size: {smallest:0.#}. OK.", false);
+
+        var needed = Math.Ceiling(Math.Max(badPrint ? printSize : 0, badPhone ? phoneSize : 0));
+        var small = texts.Where(t => t.FontSize < needed).OrderBy(t => t.FontSize).ToList();
+        var largest = small[^1].FontSize;
+        var used = $"{smallest:0.#}" + (largest - smallest >= 0.05 ? $"–{largest:0.#}" : "");
+        var names = small.Select(t => Shorten(t.Text)).Distinct().ToList();
+        var listed = string.Join(", ", names.Take(3)) + (names.Count > 3 ? $" and {names.Count - 3} more" : "");
+
+        var headline = badPrint
+            ? (smallest * region.PtPerPx < DrawingBookScale.MinTextPt ? "Text is too small for print" : "Text is a bit small for print")
+                + (badPhone ? " and phones." : ".")
+            : "Text is too small for phones.";
+        var advice = $"Font size needed: {needed:0} or larger";
+        // When the whole drawing is shrunk to fit the page, making it smaller helps as well.
+        if (region.PtPerPx < DrawingBookScale.PtPerPx * 0.995)
+            advice += ", or make the drawing smaller";
+        return ($"{headline}\nFont size used: {used} ({listed})\n{advice}", true);
+    }
+
+    private static string Shorten(string text)
+    {
+        var line = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return "“" + (line.Length > 20 ? line[..19].TrimEnd() + "…" : line) + "”";
     }
 
     public static string SafeFileName(string? name)
@@ -189,24 +230,38 @@ public partial class MainWindow
 
 internal sealed class DrawingExportWindow : Window
 {
-    private const int ThumbnailWidth = 200;
+    private const double TextColumnWidth = 320;
+    /// <summary>Rendered size of the previews; they are scaled down to the room in the window.</summary>
+    private const int PreviewWidthPx = 1100;
 
     private sealed class Row
     {
         public required DrawingExportItem Item { get; init; }
         public required CheckBox Check { get; init; }
-        public required Image Thumbnail { get; init; }
+        public required Image Color { get; init; }
+        public required Image Gray { get; init; }
         public required TextBlock Status { get; init; }
-        public BitmapSource? Colour { get; set; }
-        public BitmapSource? Grey { get; set; }
+    }
+
+    private sealed record FormatRow(string Name, CheckBox On, CheckBox Svg, CheckBox Png, CheckBox Color, CheckBox Gray)
+    {
+        public DrawingExportFormat Read() => new()
+        {
+            On = On.IsChecked == true,
+            Svg = Svg.IsChecked == true,
+            Png = Png.IsChecked == true,
+            Color = Color.IsChecked == true,
+            Gray = Gray.IsChecked == true,
+        };
     }
 
     private readonly MainWindow _host;
     private readonly string _tabId;
+    private readonly string _suggestedFolder;
     private readonly List<Row> _rows = new();
     private readonly CheckBox _selectAll;
-    private readonly RadioButton _previewGrey;
-    private readonly CheckBox _print, _ebook, _custom, _customPng, _customSvg, _customGrey;
+    private readonly FormatRow _print, _ebook, _custom;
+    private readonly TextBlock _summary;
     private readonly TextBox _folder;
     private readonly Button _export;
     private bool _updating;
@@ -215,21 +270,23 @@ internal sealed class DrawingExportWindow : Window
     {
         _host = host;
         _tabId = tabId;
+        _suggestedFolder = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Noted drawings", baseName);
         var choices = host.GetDrawingTabChoices(tabId);
 
         Title = $"Export drawings – {tabName}";
-        Width = 700;
-        Height = 640;
-        MinWidth = 560;
+        Width = 1200;
+        Height = 800;
+        MinWidth = 760;
         MinHeight = 420;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        SourceInitialized += (_, _) => PlaceOnOwnerScreen(0.8, 0.9);
         ShowInTaskbar = false;
 
         var root = new DockPanel { Margin = new Thickness(14) };
 
-        // ---- Top: select all + preview ----
-        var top = new DockPanel { Margin = new Thickness(0, 0, 0, 8), LastChildFill = false };
-        _selectAll = new CheckBox { VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold };
+        // ---- Top: select all ----
+        _selectAll = new CheckBox { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) };
         _selectAll.Click += (_, _) =>
         {
             var check = _rows.Any(r => r.Item.CanExport && r.Check.IsChecked != true);
@@ -239,36 +296,48 @@ internal sealed class DrawingExportWindow : Window
             _updating = false;
             Refresh();
         };
-        top.Children.Add(_selectAll);
-        var preview = new StackPanel { Orientation = Orientation.Horizontal };
-        preview.Children.Add(new TextBlock { Text = "Preview:", Margin = new Thickness(0, 0, 8, 0) });
-        preview.Children.Add(new RadioButton { Content = "Colour", IsChecked = true, Margin = new Thickness(0, 0, 10, 0) });
-        _previewGrey = new RadioButton { Content = "Grey" };
-        _previewGrey.Checked += (_, _) => QueueThumbnails();
-        _previewGrey.Unchecked += (_, _) => QueueThumbnails();
-        preview.Children.Add(_previewGrey);
-        DockPanel.SetDock(preview, Dock.Right);
-        top.Children.Add(preview);
-        DockPanel.SetDock(top, Dock.Top);
-        root.Children.Add(top);
+        DockPanel.SetDock(_selectAll, Dock.Top);
+        root.Children.Add(_selectAll);
 
         // ---- Bottom: formats, folder, buttons ----
         var bottom = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-        CheckBox Option(Panel panel, string text, bool isChecked, string? toolTip = null)
+        var formats = new Grid();
+        for (var i = 0; i < 6; i++)
+            formats.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        FormatRow AddFormat(string name, DrawingExportFormat format, string note)
         {
-            var box = new CheckBox { Content = text, IsChecked = isChecked, ToolTip = toolTip, Margin = new Thickness(0, 0, 16, 6) };
-            box.Click += (_, _) => Refresh();
-            panel.Children.Add(box);
-            return box;
+            var rowIndex = formats.RowDefinitions.Count;
+            formats.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            T Place<T>(int column, T element, double right) where T : FrameworkElement
+            {
+                element.Margin = new Thickness(0, 0, right, 6);
+                element.VerticalAlignment = VerticalAlignment.Center;
+                Grid.SetRow(element, rowIndex);
+                Grid.SetColumn(element, column);
+                formats.Children.Add(element);
+                return element;
+            }
+            CheckBox Option(int column, string text, bool isChecked, double right)
+            {
+                var box = Place(column, new CheckBox { Content = text, IsChecked = isChecked }, right);
+                box.Click += (_, _) => Refresh();
+                return box;
+            }
+            var row = new FormatRow(name,
+                Option(0, name, format.On, 28),
+                Option(1, "SVG", format.Svg, 14),
+                Option(2, "PNG", format.Png, 28),
+                Option(3, "Color", format.Color, 14),
+                Option(4, "Grayscale", format.Gray, 28));
+            row.On.FontWeight = FontWeights.SemiBold;
+            Place(5, new TextBlock { Text = note, Foreground = Brushes.Gray }, 0);
+            return row;
         }
-        _print = Option(bottom, "Printed book – greyscale SVG", choices.ExportPrint, "Lines are at least 0.75 pt. Text becomes outlines. Shadows are left out.");
-        _ebook = Option(bottom, $"E-book – colour PNG, {DrawingExporter.EbookWidthPx:N0} px wide", choices.ExportEbook);
-        var customRow = new WrapPanel();
-        _custom = Option(customRow, "Custom:", choices.ExportCustom);
-        _customPng = Option(customRow, "PNG", choices.CustomPng);
-        _customSvg = Option(customRow, "SVG", choices.CustomSvg);
-        _customGrey = Option(customRow, "Greyscale", choices.CustomGrey);
-        bottom.Children.Add(customRow);
+        _print = AddFormat("Printed book", choices.Print, $"PNG in {DrawingExporter.PrintDpi} dpi, lines at least 0.75 pt");
+        _ebook = AddFormat("E-book", choices.Ebook, $"PNG {DrawingExporter.EbookWidthPx:N0} px wide");
+        _custom = AddFormat("Custom", choices.Custom, $"PNG {DrawingExporter.EbookWidthPx:N0} px wide");
+        formats.ToolTip = "In SVG files, text becomes outlines and shadows are left out.";
+        bottom.Children.Add(formats);
 
         var folderRow = new DockPanel { Margin = new Thickness(0, 6, 0, 12) };
         var folderLabel = new TextBlock { Text = "Folder:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
@@ -279,7 +348,7 @@ internal sealed class DrawingExportWindow : Window
         _folder = new TextBox
         {
             Text = string.IsNullOrWhiteSpace(choices.ExportFolder)
-                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Noted drawings", baseName)
+                ? _suggestedFolder
                 : choices.ExportFolder,
             VerticalContentAlignment = VerticalAlignment.Center,
             Padding = new Thickness(2),
@@ -294,12 +363,17 @@ internal sealed class DrawingExportWindow : Window
         };
         bottom.Children.Add(folderRow);
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var buttonRow = new DockPanel();
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+        DockPanel.SetDock(buttons, Dock.Right);
+        buttonRow.Children.Add(buttons);
+        _summary = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        buttonRow.Children.Add(_summary);
         _export = new Button { MinWidth = 110, Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
         _export.Click += (_, _) => Export();
         buttons.Children.Add(_export);
         buttons.Children.Add(new Button { Content = "Cancel", MinWidth = 90, Padding = new Thickness(12, 5, 12, 5), IsCancel = true });
-        bottom.Children.Add(buttons);
+        bottom.Children.Add(buttonRow);
         DockPanel.SetDock(bottom, Dock.Bottom);
         root.Children.Add(bottom);
 
@@ -307,16 +381,19 @@ internal sealed class DrawingExportWindow : Window
         var list = new StackPanel();
         foreach (var item in items)
             list.Children.Add(BuildRow(item));
+        var scroll = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Visible };
+        scroll.SizeChanged += (_, e) => ResizePreviews(e.NewSize);
         root.Children.Add(new Border
         {
             BorderBrush = Brushes.LightGray,
             BorderThickness = new Thickness(1),
-            Child = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+            Child = scroll,
         });
 
         Content = root;
         Refresh();
         Loaded += (_, _) => QueueThumbnails();
+        Closed += (_, _) => SaveChoices();
     }
 
     private FrameworkElement BuildRow(DrawingExportItem item)
@@ -329,38 +406,50 @@ internal sealed class DrawingExportWindow : Window
             Padding = new Thickness(8, 0, 0, 0),
             Margin = new Thickness(8),
         };
-        var thumbnail = new Image { Width = ThumbnailWidth, MaxHeight = 130, Stretch = Stretch.Uniform };
+        var color = new Image { Stretch = Stretch.Uniform };
+        var gray = new Image { Stretch = Stretch.Uniform };
+        RenderOptions.SetBitmapScalingMode(color, BitmapScalingMode.HighQuality);
+        RenderOptions.SetBitmapScalingMode(gray, BitmapScalingMode.HighQuality);
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 8, 0), Width = 330 };
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 8, 0), Width = TextColumnWidth };
         text.Children.Add(new TextBlock { Text = item.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
         text.Children.Add(status);
 
         var content = new StackPanel { Orientation = Orientation.Horizontal };
-        content.Children.Add(new Border
+        foreach (var (caption, image) in new[] { ("Color", color), ("Grayscale", gray) })
         {
-            BorderBrush = Brushes.LightGray,
-            BorderThickness = new Thickness(1),
-            Background = Brushes.White,
-            MinHeight = 40,
-            Child = thumbnail,
-        });
+            var preview = new StackPanel { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            preview.Children.Add(new Border
+            {
+                BorderBrush = Brushes.LightGray,
+                BorderThickness = new Thickness(1),
+                Background = Brushes.White,
+                MinHeight = 40,
+                Child = image,
+            });
+            preview.Children.Add(new TextBlock
+            {
+                Text = caption,
+                FontSize = 12,
+                Foreground = Brushes.Gray,
+                HorizontalAlignment = HorizontalAlignment.Center,
+            });
+            content.Children.Add(preview);
+        }
         content.Children.Add(text);
         check.Content = content;
         check.Checked += (_, _) => Refresh();
         check.Unchecked += (_, _) => Refresh();
-        _rows.Add(new Row { Item = item, Check = check, Thumbnail = thumbnail, Status = status });
+        _rows.Add(new Row { Item = item, Check = check, Color = color, Gray = gray, Status = status });
         return check;
     }
 
     private DrawingTabChoices ReadChoices() => new()
     {
         ExportFolder = _folder.Text.Trim(),
-        ExportPrint = _print.IsChecked == true,
-        ExportEbook = _ebook.IsChecked == true,
-        ExportCustom = _custom.IsChecked == true,
-        CustomPng = _customPng.IsChecked == true,
-        CustomSvg = _customSvg.IsChecked == true,
-        CustomGrey = _customGrey.IsChecked == true,
+        Print = _print.Read(),
+        Ebook = _ebook.Read(),
+        Custom = _custom.Read(),
     };
 
     private List<DrawingExportItem> SelectedItems()
@@ -376,29 +465,86 @@ internal sealed class DrawingExportWindow : Window
             row.Status.Text = warning ? "⚠ " + text : text;
             row.Status.Foreground = warning ? Brushes.Firebrick : Brushes.DimGray;
         }
-        _customPng.IsEnabled = _customSvg.IsEnabled = _customGrey.IsEnabled = choices.ExportCustom;
+        foreach (var row in new[] { _print, _ebook, _custom })
+            row.Svg.IsEnabled = row.Png.IsEnabled = row.Color.IsEnabled = row.Gray.IsEnabled = row.On.IsChecked == true;
 
         var selected = SelectedItems();
         var available = _rows.Count(r => r.Item.CanExport);
         _selectAll.IsChecked = selected.Count == 0 ? false : selected.Count == available ? true : null;
         _selectAll.Content = $"Select all ({selected.Count} of {available})";
         _export.Content = $"Export {selected.Count}";
-        _export.IsEnabled = choices.ExportFolder!.Length > 0
-            && DrawingExportPlan.Build(selected, choices, _host.DrawingPageWidthMm, _host.DrawingPageHeightMm).Count > 0;
+        var fileCount = DrawingExportPlan.Build(selected, choices, _host.DrawingPageWidthMm, _host.DrawingPageHeightMm).Count;
+        var incomplete = new[] { _print, _ebook, _custom }.FirstOrDefault(r => r.Read().IsIncomplete);
+        _export.IsEnabled = choices.ExportFolder!.Length > 0 && fileCount > 0 && incomplete == null;
+        _summary.Text = incomplete != null
+            ? $"{incomplete.Name}: choose at least one file type and one color."
+            : fileCount == 1 ? "1 file" : $"{fileCount} files";
+        _summary.Foreground = incomplete != null ? Brushes.Firebrick : Brushes.DimGray;
     }
 
-    /// <summary>Renders missing previews one at a time so the window stays responsive.</summary>
+    /// <summary>Centers the window on the owner's screen, sized as a share of the area above the taskbar.</summary>
+    private void PlaceOnOwnerScreen(double widthShare, double heightShare)
+    {
+        var handle = new WindowInteropHelper(this).Handle;
+        var ownerHandle = Owner == null ? handle : new WindowInteropHelper(Owner).Handle;
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(MonitorFromWindow(ownerHandle, MonitorDefaultToNearest), ref info))
+            return;
+
+        var area = info.WorkArea;
+        int areaWidth = area.Right - area.Left, areaHeight = area.Bottom - area.Top;
+        int width = (int)(areaWidth * widthShare), height = (int)(areaHeight * heightShare);
+        SetWindowPos(handle, IntPtr.Zero, area.Left + (areaWidth - width) / 2, area.Top + (areaHeight - height) / 2,
+            width, height, SwpNoZOrder | SwpNoActivate);
+    }
+
+    private const uint MonitorDefaultToNearest = 2;
+    private const uint SwpNoZOrder = 0x0004;
+    private const uint SwpNoActivate = 0x0010;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect { public int Left, Top, Right, Bottom; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo { public int Size; public NativeRect Monitor; public NativeRect WorkArea; public uint Flags; }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+
+    /// <summary>Shares the width between the two previews, and keeps a tall drawing low enough to be
+    /// seen in full without scrolling.</summary>
+    private void ResizePreviews(Size available)
+    {
+        const double checkBoxAndMargins = 110;
+        var width = Math.Max(120, (available.Width - TextColumnWidth - checkBoxAndMargins) / 2);
+        var maxHeight = Math.Max(120, available.Height - 60);
+        foreach (var image in _rows.SelectMany(r => new[] { r.Color, r.Gray }))
+        {
+            image.Width = width;
+            image.MaxHeight = maxHeight;
+        }
+    }
+
+    /// <summary>Renders the previews one drawing at a time so the window stays responsive.</summary>
     private void QueueThumbnails()
     {
-        var grey = _previewGrey.IsChecked == true;
         foreach (var row in _rows)
         {
             Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
             {
-                if (!IsLoaded || grey != (_previewGrey.IsChecked == true)) return;
+                if (!IsLoaded) return;
                 try
                 {
-                    row.Thumbnail.Source = grey ? row.Grey ??= RenderThumbnail(row.Item, true) : row.Colour ??= RenderThumbnail(row.Item, false);
+                    row.Color.Source = RenderThumbnail(row.Item, false);
+                    row.Gray.Source = RenderThumbnail(row.Item, true);
                 }
                 catch
                 {
@@ -408,16 +554,33 @@ internal sealed class DrawingExportWindow : Window
         }
     }
 
-    private BitmapSource? RenderThumbnail(DrawingExportItem item, bool grey)
+    private BitmapSource? RenderThumbnail(DrawingExportItem item, bool gray)
     {
         if (item.Model != null)
         {
             var region = DrawingExporter.GetRegion(item.Model, _host.DrawingPageWidthMm, _host.DrawingPageHeightMm);
-            return DrawingExporter.RenderBitmap(item.Model, region, ThumbnailWidth * 2, grey);
+            return DrawingExporter.RenderBitmap(item.Model, region, PreviewWidthPx, gray);
         }
-        return item.ImageBytes == null
-            ? null
-            : BitmapFrame.Create(new MemoryStream(item.ImageBytes), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+        if (item.ImageBytes == null) return null;
+        var image = DrawingExportPlan.LoadImage(item.ImageBytes);
+        return gray ? DrawingExporter.ToGray(image) : image;
+    }
+
+    /// <summary>Remembers folder, file types and colors for this tab, also when nothing was exported.</summary>
+    private void SaveChoices()
+    {
+        var choices = ReadChoices();
+        // The suggested folder follows the tab name, so only a folder the user chose is stored.
+        var folder = choices.ExportFolder!;
+        var chosen = Path.IsPathFullyQualified(folder)
+            && !string.Equals(folder, _suggestedFolder, StringComparison.OrdinalIgnoreCase);
+        _host.UpdateDrawingTabChoices(_tabId, c =>
+        {
+            c.ExportFolder = chosen ? folder : null;
+            c.Print = choices.Print;
+            c.Ebook = choices.Ebook;
+            c.Custom = choices.Custom;
+        });
     }
 
     private void Export()
@@ -465,17 +628,6 @@ internal sealed class DrawingExportWindow : Window
         {
             Cursor = previousCursor;
         }
-
-        _host.UpdateDrawingTabChoices(_tabId, c =>
-        {
-            c.ExportFolder = folder;
-            c.ExportPrint = choices.ExportPrint;
-            c.ExportEbook = choices.ExportEbook;
-            c.ExportCustom = choices.ExportCustom;
-            c.CustomPng = choices.CustomPng;
-            c.CustomSvg = choices.CustomSvg;
-            c.CustomGrey = choices.CustomGrey;
-        });
 
         if (errors.Count > 0)
         {

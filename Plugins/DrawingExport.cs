@@ -17,8 +17,11 @@ internal sealed record DrawingPrimitive(Geometry Geometry, Matrix Matrix, Brush?
 /// <summary>The primitives of one canvas element and the shadow it casts, if any.</summary>
 internal sealed record DrawingExportElement(List<DrawingPrimitive> Primitives, Effect? Shadow);
 
+/// <summary>A text in a drawing with the font size the user has set for it.</summary>
+internal sealed record DrawingText(string Text, double FontSize);
+
 /// <summary>Resolution-independent copy of a drawing, always without the grid and the book frame.</summary>
-internal sealed record DrawingExportModel(List<DrawingExportElement> Elements, Rect Bounds, Rect? Frame, double SmallestTextPx);
+internal sealed record DrawingExportModel(List<DrawingExportElement> Elements, Rect Bounds, Rect? Frame, List<DrawingText> Texts);
 
 /// <summary>The part of the canvas that is exported. Its width always equals the page width.</summary>
 internal sealed record DrawingExportRegion(Rect Rect, bool InFrame, double PageWidthMm)
@@ -29,10 +32,11 @@ internal sealed record DrawingExportRegion(Rect Rect, bool InFrame, double PageW
 internal static class DrawingExporter
 {
     public const int EbookWidthPx = 1800;
+    public const int PrintDpi = 600;
     private const double TrimPadding = 4;
 
     /// <summary>Framed drawings use the full frame width, so they all share one scale; unused height is
-    /// trimmed. Other drawings are centred on the page width at the same scale and only shrunk when
+    /// trimmed. Other drawings are centered on the page width at the same scale and only shrunk when
     /// they are too large for the page.</summary>
     public static DrawingExportRegion GetRegion(DrawingExportModel model, double pageWidthMm, double pageHeightMm)
     {
@@ -59,8 +63,10 @@ internal static class DrawingExporter
 
     // ---- PNG ----
 
-    public static BitmapSource RenderBitmap(DrawingExportModel model, DrawingExportRegion region, int widthPx, bool grey)
+    /// <param name="minLinePt">Thinner lines are drawn at this thickness; 0 keeps every line as it is.</param>
+    public static BitmapSource RenderBitmap(DrawingExportModel model, DrawingExportRegion region, int widthPx, bool gray, double minLinePt = 0)
     {
+        var minThickness = minLinePt / region.PtPerPx;
         var rect = region.Rect;
         var scale = widthPx / rect.Width;
         var heightPx = Math.Max(1, (int)Math.Ceiling(rect.Height * scale));
@@ -80,7 +86,7 @@ internal static class DrawingExporter
                 {
                     if (p.Clip != null) dc.PushClip(p.Clip);
                     dc.PushTransform(new MatrixTransform(p.Matrix));
-                    dc.DrawGeometry(grey ? ToGrey(p.Fill) : p.Fill, grey ? ToGrey(p.Pen) : p.Pen, p.Geometry);
+                    dc.DrawGeometry(gray ? ToGray(p.Fill) : p.Fill, PreparePen(p.Pen, gray, minThickness), p.Geometry);
                     dc.Pop();
                     if (p.Clip != null) dc.Pop();
                 }
@@ -94,7 +100,7 @@ internal static class DrawingExporter
         bitmap.Render(root);
 
         // Opaque pixels, and a resolution that gives the page width when placed in a document.
-        var format = grey ? PixelFormats.Gray8 : PixelFormats.Bgr24;
+        var format = gray ? PixelFormats.Gray8 : PixelFormats.Bgr24;
         var converted = new FormatConvertedBitmap(bitmap, format, null, 0);
         var stride = (widthPx * format.BitsPerPixel + 31) / 32 * 4;
         var pixels = new byte[stride * heightPx];
@@ -114,50 +120,85 @@ internal static class DrawingExporter
         return stream.ToArray();
     }
 
-    // ---- Greyscale ----
+    // ---- Grayscale ----
 
-    /// <summary>Grey with the same perceived brightness as the colour.</summary>
-    public static Color ToGrey(Color c)
+    /// <summary>Gray with the same perceived brightness as the color.</summary>
+    public static Color ToGray(Color c)
     {
-        static double Linear(byte v)
-        {
-            var x = v / 255.0;
-            return x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
-        }
-        var y = 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
-        var s = y <= 0.0031308 ? y * 12.92 : 1.055 * Math.Pow(y, 1 / 2.4) - 0.055;
-        var g = (byte)Math.Round(Math.Clamp(s, 0, 1) * 255);
+        var g = FromLinear(Luminance(ToLinear(c.R), ToLinear(c.G), ToLinear(c.B)));
         return Color.FromArgb(c.A, g, g, g);
     }
 
-    private static Brush? ToGrey(Brush? brush)
+    private static double Luminance(double r, double g, double b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+    private static double ToLinear(byte value)
+    {
+        var x = value / 255.0;
+        return x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
+    }
+
+    private static byte FromLinear(double y)
+    {
+        var s = y <= 0.0031308 ? y * 12.92 : 1.055 * Math.Pow(y, 1 / 2.4) - 0.055;
+        return (byte)Math.Round(Math.Clamp(s, 0, 1) * 255);
+    }
+
+    private static Brush? ToGray(Brush? brush)
     {
         switch (brush)
         {
             case SolidColorBrush solid:
-                return new SolidColorBrush(ToGrey(solid.Color)) { Opacity = solid.Opacity };
+                return new SolidColorBrush(ToGray(solid.Color)) { Opacity = solid.Opacity };
             case GradientBrush gradient:
                 var copy = gradient.Clone();
                 foreach (var stop in copy.GradientStops)
-                    stop.Color = ToGrey(stop.Color);
+                    stop.Color = ToGray(stop.Color);
                 return copy;
             default:
                 return brush;
         }
     }
 
-    private static Pen? ToGrey(Pen? pen)
+    private static Pen? PreparePen(Pen? pen, bool gray, double minThickness)
     {
-        if (pen == null) return null;
+        if (pen is not { Thickness: > 0 }) return pen;
         var copy = pen.Clone();
-        copy.Brush = ToGrey(pen.Brush);
+        if (gray) copy.Brush = ToGray(pen.Brush);
+        copy.Thickness = Math.Max(pen.Thickness, minThickness);
         return copy;
+    }
+
+    /// <summary>Grayscale copy of an existing image, on white where it is transparent.</summary>
+    public static BitmapSource ToGray(BitmapSource image)
+    {
+        int width = image.PixelWidth, height = image.PixelHeight;
+        var source = new byte[width * 4 * height];
+        new FormatConvertedBitmap(image, PixelFormats.Pbgra32, null, 0).CopyPixels(source, width * 4, 0);
+
+        var linear = Enumerable.Range(0, 256).Select(v => ToLinear((byte)v)).ToArray();
+        var encoded = Enumerable.Range(0, 4096).Select(v => FromLinear(v / 4095.0)).ToArray();
+        var stride = (width + 3) / 4 * 4;
+        var result = new byte[stride * height];
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var i = (y * width + x) * 4;
+                var white = 255 - source[i + 3];
+                var luminance = Luminance(linear[Math.Min(255, source[i + 2] + white)],
+                    linear[Math.Min(255, source[i + 1] + white)], linear[Math.Min(255, source[i] + white)]);
+                result[y * stride + x] = encoded[(int)Math.Round(Math.Clamp(luminance, 0, 1) * 4095)];
+            }
+        }
+        var bitmap = BitmapSource.Create(width, height, image.DpiX, image.DpiY, PixelFormats.Gray8, null, result, stride);
+        bitmap.Freeze();
+        return bitmap;
     }
 
     // ---- SVG ----
 
     /// <param name="minLinePt">Thinner lines are drawn at this thickness; 0 keeps every line as it is.</param>
-    public static string BuildSvg(DrawingExportModel model, DrawingExportRegion region, string title, bool grey, double minLinePt)
+    public static string BuildSvg(DrawingExportModel model, DrawingExportRegion region, string title, bool gray, double minLinePt)
     {
         var rect = region.Rect;
         var minThickness = minLinePt / region.PtPerPx;
@@ -169,7 +210,7 @@ internal static class DrawingExporter
 
         string Paint(string attribute, Brush? brush)
         {
-            switch (grey ? ToGrey(brush) : brush)
+            switch (gray ? ToGray(brush) : brush)
             {
                 case SolidColorBrush { Color.A: > 0 } solid:
                     var opacity = solid.Color.A / 255.0 * solid.Opacity;
@@ -321,7 +362,7 @@ internal sealed partial class DrawingWindow
 
         return new DrawingExportModel(elements, bounds,
             workspace.FrameVisible ? new Rect(new Point(workspace.FrameX, workspace.FrameY), FrameSize) : null,
-            SmallestTextPx(workspace.Items.Select(i => ((string?)i.Text, i.FontSize))));
+            workspace.Items.Where(i => !string.IsNullOrWhiteSpace(i.Text)).Select(i => new DrawingText(i.Text, i.FontSize)).ToList());
     }
 
     private static void CollectVisual(Visual visual, Matrix parent, Geometry? clip, List<DrawingPrimitive> result)

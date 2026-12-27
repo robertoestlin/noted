@@ -34,12 +34,23 @@ internal sealed class DrawingTabChoices
 {
     public bool BookFrame { get; set; }
     public string? ExportFolder { get; set; }
-    public bool ExportPrint { get; set; } = true;
-    public bool ExportEbook { get; set; } = true;
-    public bool ExportCustom { get; set; }
-    public bool CustomPng { get; set; } = true;
-    public bool CustomSvg { get; set; }
-    public bool CustomGrey { get; set; }
+    public DrawingExportFormat Print { get; set; } = new() { On = true, Svg = true, Gray = true };
+    public DrawingExportFormat Ebook { get; set; } = new() { On = true, Png = true, Color = true };
+    public DrawingExportFormat Custom { get; set; } = new() { Png = true, Color = true };
+}
+
+/// <summary>File types and colors chosen for one export target. Both of each can be on.</summary>
+internal sealed class DrawingExportFormat
+{
+    public bool On { get; set; }
+    public bool Svg { get; set; }
+    public bool Png { get; set; }
+    public bool Color { get; set; }
+    public bool Gray { get; set; }
+
+    /// <summary>On, but without a file type or color there is nothing to export.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsIncomplete => On && !((Svg || Png) && (Color || Gray));
 }
 
 /// <summary>Stores <see cref="DrawingTabChoices"/> keyed by <c>TabDocument.StableTabId</c> in
@@ -173,7 +184,7 @@ internal sealed partial class DrawingWindow
         Redraw();
     }
 
-    /// <summary>Keeps the default position when the content already fits there, otherwise centres the
+    /// <summary>Keeps the default position when the content already fits there, otherwise centers the
     /// frame on the content (without leaving the canvas).</summary>
     private Point ChooseFrameOrigin(Rect content)
     {
@@ -342,29 +353,25 @@ internal sealed partial class DrawingWindow
         if (choice == "fit")
         {
             var fits = FitToFrame();
-            var smallestPt = SmallestTextPx(_items.Select(i => ((string?)i.Text, i.FontSize))) * DrawingBookScale.PtPerPx;
+            var smallest = _items.Where(i => !string.IsNullOrWhiteSpace(i.Text))
+                .Select(i => i.FontSize).DefaultIfEmpty(double.PositiveInfinity).Min();
             if (!fits)
             {
                 MessageBox.Show(this, "The drawing is still too large for the frame. Make some parts smaller and try again.",
                     "Fit to frame", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
-            else if (smallestPt < DrawingBookScale.GoodTextPt)
+            else if (Math.Round(smallest * DrawingBookScale.PtPerPx, 1) < DrawingBookScale.GoodTextPt)
             {
                 MessageBox.Show(this,
-                    $"The drawing now fits, but its smallest text will print at {smallestPt:0.0} pt. "
-                    + $"{DrawingBookScale.GoodTextPt:0} pt or more is best.\n\nCheck the drawing, then save it. Ctrl+Z restores it.",
+                    "The drawing now fits, but some text became too small for print.\n\n"
+                    + $"Font size used: {smallest:0.#}\n"
+                    + $"Font size needed: {Math.Ceiling(DrawingBookScale.GoodTextPt / DrawingBookScale.PtPerPx):0} or larger\n\n"
+                    + "Check the drawing, then save it. Ctrl+Z restores it.",
                     "Fit to frame", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
         return false;
     }
-
-    /// <summary>Smallest font size among items that have text; <c>+∞</c> when there is no text.</summary>
-    private static double SmallestTextPx(IEnumerable<(string? Text, double FontSize)> items)
-        => items.Where(i => !string.IsNullOrWhiteSpace(i.Text))
-            .Select(i => i.FontSize)
-            .DefaultIfEmpty(double.PositiveInfinity)
-            .Min();
 
     /// <summary>Moves everything inside the frame, shrinking only when it is too large. Line thickness
     /// is kept so lines stay printable. Returns whether everything ended up inside.</summary>
