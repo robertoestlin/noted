@@ -135,7 +135,8 @@ public partial class MainWindow
 
     private void ShowDrawingDialog()
     {
-        var dlg = new DrawingWindow(this, _lastDrawingThemeName) { Owner = this };
+        var dlg = new DrawingWindow(this, _lastDrawingThemeName, null, null, null,
+            GetActiveEditorTabDocument()?.StableTabId) { Owner = this };
         dlg.Show();
     }
 
@@ -165,9 +166,12 @@ public partial class MainWindow
     /// Writes the PNG (to the images folder or doc package zip) and the workspace JSON (to a sibling drawings folder
     /// or doc package zip), then inserts/updates the image marker in the active editor.</summary>
     internal bool InsertDrawingIntoActiveEditor(byte[] pngBytes, string workspaceJson,
-        DrawingEditContext? editContext)
+        DrawingEditContext? editContext, DrawingInsertTarget? insertTarget = null)
     {
-        var doc = editContext?.Doc ?? GetActiveEditorTabDocument();
+        // The tab a drawing was started in may have been closed since; use the open one instead.
+        var doc = editContext?.Doc
+            ?? (insertTarget != null && IsEditorDocumentOpen(insertTarget.Doc) ? insertTarget.Doc : null)
+            ?? GetActiveEditorTabDocument();
         if (doc == null)
         {
             MessageBox.Show(this,
@@ -215,8 +219,9 @@ public partial class MainWindow
                 editContext.OriginalFileName = fileName;
             }
             else
-                InsertImageMarkerLine(doc.Editor, BuildInlineImageMarkerText(fileName, scalePercent));
+                InsertNewDrawingMarker(doc, insertTarget, BuildInlineImageMarkerText(fileName, scalePercent));
 
+            StoreOffScreenPageText(doc);
             doc.Editor.TextArea.TextView.Redraw();
             return true;
         }
@@ -1936,6 +1941,11 @@ internal sealed class DrawingWorkspaceDto
     /// <c>DrawingWindow.TryRenderPngBytes</c> — so this flag never leaks into the inserted
     /// image.</summary>
     public bool GridVisible { get; set; } = true;
+    /// <summary>Whether the book frame is on for this drawing. Off for drawings saved before the
+    /// frame existed.</summary>
+    public bool FrameVisible { get; set; }
+    public double FrameX { get; set; }
+    public double FrameY { get; set; }
     public List<DrawItemDto> Items { get; set; } = new();
 }
 
@@ -2265,6 +2275,7 @@ internal sealed partial class DrawingWindow : Window
 
     private readonly MainWindow _host;
     private readonly DrawingEditContext? _editContext;
+    private readonly DrawingInsertTarget? _insertTarget;
     /// <summary>Set whenever an undo snapshot is recorded (which we do for every user-driven
     /// mutation). Cleared after loading an existing workspace and after a successful save. Used
     /// by the <see cref="Window.Closing"/> handler to decide whether to prompt the user before
@@ -2297,16 +2308,17 @@ internal sealed partial class DrawingWindow : Window
     private double _panStartHOffset;
     private double _panStartVOffset;
 
-    public DrawingWindow(MainWindow host, string? preferredThemeName)
-        : this(host, preferredThemeName, null, null)
-    {
-    }
-
+    /// <param name="insertTarget">Where a new drawing goes; <c>null</c> means the end of the open tab.</param>
+    /// <param name="choicesTabId">Tab whose drawing choices apply to a new drawing.</param>
+    /// <param name="headless">The window is only used for rendering and must not store any preferences.</param>
     public DrawingWindow(MainWindow host, string? preferredThemeName,
-        DrawingWorkspaceDto? initialWorkspace, DrawingEditContext? editContext)
+        DrawingWorkspaceDto? initialWorkspace, DrawingEditContext? editContext,
+        DrawingInsertTarget? insertTarget = null, string? choicesTabId = null, bool headless = false)
     {
         _host = host;
         _editContext = editContext;
+        _insertTarget = insertTarget;
+        _choicesTabId = editContext?.Doc.StableTabId ?? choicesTabId;
         _currentVersionImageName = editContext?.OriginalFileName;
         Title = editContext == null ? "Drawing" : $"Edit drawing — {editContext.BaseName}";
         Width = 1280;
@@ -2403,6 +2415,7 @@ internal sealed partial class DrawingWindow : Window
         };
         btnGrid.Click += (_, _) => SetGridVisible(!_gridVisible);
         actions.Children.Add(btnGrid);
+        actions.Children.Add(BuildFrameToggle());
 
         var btnSave = MakeButton("Save as PNG");
         btnSave.Click += (_, _) => SavePng();
@@ -2510,11 +2523,20 @@ internal sealed partial class DrawingWindow : Window
             LoadWorkspace(initialWorkspace);
             SizeWindowToFitItems();
         }
+        else if (!headless && _host.GetDrawingTabChoices(_choicesTabId).BookFrame)
+        {
+            SetFrame(true, DefaultFrameOrigin);
+        }
+
+        // Width/Height above still apply when the user restores the window.
+        if (!headless)
+            WindowState = WindowState.Maximized;
 
         Closing += DrawingWindow_Closing;
 
         Closed += (_, _) =>
         {
+            if (headless) return;
             _host.PersistLastDrawingThemeName(_activeTheme.Name);
             DrawingThemeStore.Save(_themes);
         };
@@ -4828,6 +4850,10 @@ internal sealed partial class DrawingWindow : Window
                 SetGridVisible(!_gridVisible);
                 e.Handled = true;
                 break;
+            case Key.B:
+                ToggleFrame();
+                e.Handled = true;
+                break;
             case Key.V:
                 TogglePropertiesPanel();
                 e.Handled = true;
@@ -6082,8 +6108,13 @@ internal sealed partial class DrawingWindow : Window
             && (_activeHandle >= 0 || _activeArrowSegment >= 0)
             && PrimarySelection != null;
         RefreshAllAnchoredArrows(skipAnchorRefresh ? PrimarySelection : null);
+        _itemVisuals.Clear();
         foreach (var it in _items)
+        {
+            var start = _canvas.Children.Count;
             RenderItem(it, _canvas);
+            _itemVisuals[it] = (start, _canvas.Children.Count - start);
+        }
 
         if (preservedEditor != null && _editingItem != null)
         {
@@ -6182,6 +6213,8 @@ internal sealed partial class DrawingWindow : Window
                     RenderShapeAnchorPoints(it);
             }
         }
+
+        RenderBookFrame();
     }
 
     private Rect GetSelectionBounds() => UnionSelectionBounds(GetBounds);
@@ -7441,6 +7474,9 @@ internal sealed partial class DrawingWindow : Window
 
     private void SavePng()
     {
+        CommitTextEdit();
+        if (!ConfirmInsideFrame()) return;
+
         var dlg = new SaveFileDialog
         {
             Filter = "PNG Image (*.png)|*.png",
@@ -7478,12 +7514,16 @@ internal sealed partial class DrawingWindow : Window
     /// <see cref="Window.Closing"/> prompt won't fire again on the follow-up <c>Close()</c>.</summary>
     private bool TrySaveDrawing()
     {
+        CommitTextEdit();
         if (_items.Count == 0)
         {
             MessageBox.Show(this, "Nothing to insert — the canvas is empty.",
                 "Insert drawing", MessageBoxButton.OK, MessageBoxImage.Information);
             return false;
         }
+
+        if (!ConfirmInsideFrame())
+            return false;
 
         if (!TryRenderPngBytes(out var pngBytes, out var error))
         {
@@ -7494,7 +7534,7 @@ internal sealed partial class DrawingWindow : Window
         var workspaceJson = JsonSerializer.Serialize(BuildWorkspaceDto(),
             new JsonSerializerOptions { WriteIndented = true });
 
-        if (!_host.InsertDrawingIntoActiveEditor(pngBytes, workspaceJson, _editContext))
+        if (!_host.InsertDrawingIntoActiveEditor(pngBytes, workspaceJson, _editContext, _insertTarget))
             return false;
 
         _hasUnsavedChanges = false;
@@ -7641,6 +7681,9 @@ internal sealed partial class DrawingWindow : Window
             CanvasWidth = _canvas.Width,
             CanvasHeight = _canvas.Height,
             GridVisible = _gridVisible,
+            FrameVisible = _frameVisible,
+            FrameX = _frameOrigin.X,
+            FrameY = _frameOrigin.Y,
         };
         foreach (var it in _items)
             dto.Items.Add(ItemToDto(it));
@@ -7766,17 +7809,27 @@ internal sealed partial class DrawingWindow : Window
     /// surrounding <see cref="ScrollViewer"/>'s viewport, so the user never sees a non-drawable
     /// white margin between the canvas and the scroll viewer's edge. Falls back to
     /// <see cref="MinCanvasWidth"/>/<see cref="MinCanvasHeight"/> when the viewport is smaller —
-    /// scrollbars then take over as before.</summary>
+    /// scrollbars then take over as before. The canvas also always covers the book frame and every
+    /// item, so a large drawing isn't cut off when it is opened or rendered in a smaller window.</summary>
     private void UpdateCanvasSizeForViewport()
     {
         if (_canvasScroll == null) return;
 
-        var viewportW = _canvasScroll.ViewportWidth;
-        var viewportH = _canvasScroll.ViewportHeight;
-        if (viewportW <= 0 || viewportH <= 0) return;
-
-        var newW = Math.Max(MinCanvasWidth, viewportW);
-        var newH = Math.Max(MinCanvasHeight, viewportH);
+        const double margin = 50;
+        var newW = Math.Max(MinCanvasWidth, _canvasScroll.ViewportWidth);
+        var newH = Math.Max(MinCanvasHeight, _canvasScroll.ViewportHeight);
+        if (_frameVisible)
+        {
+            newW = Math.Max(newW, FrameRect.Right + margin);
+            newH = Math.Max(newH, FrameRect.Bottom + margin);
+        }
+        foreach (var it in _items)
+        {
+            var b = GetItemVisualBounds(it);
+            if (b.IsEmpty) continue;
+            newW = Math.Max(newW, Math.Ceiling(b.Right) + margin);
+            newH = Math.Max(newH, Math.Ceiling(b.Bottom) + margin);
+        }
 
         if (Math.Abs(_canvas.Width - newW) > 0.5)
         {
@@ -7799,6 +7852,7 @@ internal sealed partial class DrawingWindow : Window
         // ApplyWorkspace but skip this so browsing older versions doesn't override the user's
         // current grid choice mid-session — only the initial load and explicit reopens use it.
         SetGridVisible(workspace.GridVisible);
+        SetFrame(workspace.FrameVisible, new Point(workspace.FrameX, workspace.FrameY));
         // A freshly-loaded workspace is the on-disk truth — nothing to prompt about until the
         // user actually edits something.
         _hasUnsavedChanges = false;
@@ -7831,6 +7885,7 @@ internal sealed partial class DrawingWindow : Window
         EnsureItemIds();
         RefreshAllAnchoredArrows();
         UpdatePropertyPanelForSelection();
+        UpdateCanvasSizeForViewport();
         Redraw();
     }
 
@@ -7861,7 +7916,7 @@ internal sealed partial class DrawingWindow : Window
         DrawingWindow? dw = null;
         try
         {
-            dw = new DrawingWindow(host, themeName, workspace, editContext: null)
+            dw = new DrawingWindow(host, themeName, workspace, editContext: null, headless: true)
             {
                 ShowInTaskbar = false,
                 WindowState = WindowState.Minimized,

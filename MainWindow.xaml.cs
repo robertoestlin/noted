@@ -2464,6 +2464,11 @@ public partial class MainWindow : Window
         openImageFolderItem.Click += (_, _) => ShowInlineImageInFolder(editor);
         var editDrawingItem = new MenuItem { Header = "Edit drawing" };
         editDrawingItem.Click += (_, _) => EditDrawingAtCaret(editor);
+        var openedBelowText = false;
+        var createDrawingItem = new MenuItem { Header = "Create drawing" };
+        createDrawingItem.Click += (_, _) => CreateDrawingAtClick(editor, openedBelowText);
+        var exportDrawingsItem = new MenuItem { Header = "Export drawings…" };
+        exportDrawingsItem.Click += (_, _) => ShowExportDrawingsDialog(editor);
 
         var drawingsGridSubmenu = new MenuItem { Header = "Drawings on this page" };
         var showGridAllItem = new MenuItem { Header = "Show grid in all drawings" };
@@ -2495,7 +2500,9 @@ public partial class MainWindow : Window
         menu.Items.Add(sepAfterTransfer);
         menu.Items.Add(resetImageSizeItem);
         menu.Items.Add(openImageFolderItem);
+        menu.Items.Add(createDrawingItem);
         menu.Items.Add(editDrawingItem);
+        menu.Items.Add(exportDrawingsItem);
         menu.Items.Add(drawingsGridSubmenu);
         var sepBeforeLineAssign = new Separator();
         menu.Items.Add(sepBeforeLineAssign);
@@ -2505,6 +2512,8 @@ public partial class MainWindow : Window
 
         menu.Opened += (_, _) =>
         {
+            openedBelowText = _editorRightClickBelowText;
+            _editorRightClickBelowText = false;
             bool hasSelection = !string.IsNullOrEmpty(editor.SelectedText);
             bool docMode = _appMode == AppMode.Documentation;
             bool shortTerm = _appMode == AppMode.ShortTerm;
@@ -2555,6 +2564,7 @@ public partial class MainWindow : Window
             bool hasAnyDrawing = EditorHasAnyDrawingMarker(editor);
             drawingsGridSubmenu.Visibility = hasAnyDrawing ? Visibility.Visible : Visibility.Collapsed;
             drawingsGridSubmenu.IsEnabled = hasAnyDrawing;
+            exportDrawingsItem.Visibility = hasAnyDrawing ? Visibility.Visible : Visibility.Collapsed;
 
             var isBulletLine = doc != null && TryGetBulletLineAtCaret(editor, out _, out _, out _);
             bulletInfoItem.IsEnabled = isBulletLine;
@@ -2737,9 +2747,10 @@ public partial class MainWindow : Window
         dlg.ShowDialog();
     }
 
-    private static void MoveCaretToMousePosition(TextEditor editor, MouseButtonEventArgs e)
+    private void MoveCaretToMousePosition(TextEditor editor, MouseButtonEventArgs e)
     {
         var position = editor.GetPositionFromPoint(e.GetPosition(editor));
+        _editorRightClickBelowText = !position.HasValue;
         if (!position.HasValue)
             return;
 

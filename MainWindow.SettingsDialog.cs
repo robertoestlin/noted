@@ -1781,7 +1781,7 @@ public partial class MainWindow
         var drawingGrid = new Grid { Margin = new Thickness(0, 0, 0, 4) };
         drawingGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
         drawingGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
-        for (var i = 0; i < 9; i++)
+        for (var i = 0; i < 11; i++)
             drawingGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         static void AddDrawingRow(Grid grid, int row, string label, TextBox box)
@@ -1826,6 +1826,12 @@ public partial class MainWindow
         AddDrawingRow(drawingGrid, 6, "Snap threshold (px):", txtDrawingSnapThreshold);
         AddDrawingRow(drawingGrid, 7, "Arrow margin (px):", txtDrawingArrowMargin);
         AddDrawingRow(drawingGrid, 8, "Arrow label horizontal angle (deg):", txtDrawingArrowHorizLabelAngle);
+        const string drawingPageToolTip = "Sets how much room the book frame gives in a drawing. "
+            + "Text and lines still print at the same size.";
+        var txtDrawingPageWidth = new TextBox { Text = _drawingPageWidthMm.ToString(), ToolTip = drawingPageToolTip };
+        var txtDrawingPageHeight = new TextBox { Text = _drawingPageHeightMm.ToString(), ToolTip = drawingPageToolTip };
+        AddDrawingRow(drawingGrid, 9, "Book page text width (mm):", txtDrawingPageWidth);
+        AddDrawingRow(drawingGrid, 10, "Book page max height (mm):", txtDrawingPageHeight);
         drawingPanel.Children.Add(drawingGrid);
         drawingPanel.Children.Add(new TextBlock
         {
@@ -2238,7 +2244,11 @@ public partial class MainWindow
                 && drawingArrowMargin <= MaxDrawingArrowClearanceMarginPx
                 && int.TryParse(txtDrawingArrowHorizLabelAngle.Text, out int drawingArrowHorizLabelAngle)
                 && drawingArrowHorizLabelAngle >= MinDrawingArrowHorizontalLabelAngleDeg
-                && drawingArrowHorizLabelAngle <= MaxDrawingArrowHorizontalLabelAngleDeg)
+                && drawingArrowHorizLabelAngle <= MaxDrawingArrowHorizontalLabelAngleDeg
+                && int.TryParse(txtDrawingPageWidth.Text, out int drawingPageWidth)
+                && drawingPageWidth >= MinDrawingPageMm && drawingPageWidth <= MaxDrawingPageWidthMm
+                && int.TryParse(txtDrawingPageHeight.Text, out int drawingPageHeight)
+                && drawingPageHeight >= MinDrawingPageMm && drawingPageHeight <= MaxDrawingPageHeightMm)
             {
                 _backupAdditionalIncludeSettingsFile = chkBackupAddSettings.IsChecked == true;
                 _backupAdditionalIncludeAppLog = chkBackupAddLog.IsChecked == true;
@@ -2361,6 +2371,8 @@ public partial class MainWindow
                 _drawingShapeSizeSnapThresholdPx = drawingSnapThreshold;
                 _drawingArrowClearanceMarginPx = drawingArrowMargin;
                 _drawingArrowHorizontalLabelAngleDeg = drawingArrowHorizLabelAngle;
+                _drawingPageWidthMm = drawingPageWidth;
+                _drawingPageHeightMm = drawingPageHeight;
                 SaveDrawingDefaultSizes();
                 SaveClosedTabHistory();
 
@@ -2385,7 +2397,7 @@ public partial class MainWindow
             }
             else
             {
-                MessageBox.Show($"Auto-save must be >= 5 seconds.\nUptime heartbeat interval must be selected (1, 2, 3, 4, 5, 6, or 10 minutes — each divides evenly into one hour).\nInitial lines must be >= 1.\nFont size must be >= 6.\nVisual wrap column must be {MinVisualLineWrapColumn}-{MaxVisualLineWrapColumn}.\nCloud interval must be 0-50 hours and minutes in 5-minute steps (not 0h 0m).\nColor values must be valid WPF colors (name or #AARRGGBB).\nShortcuts must be valid key gestures.\nTab Cleanup stale days must be 1–3650.\nClosed tabs max count must be {MinClosedTabsMaxCount}–{MaxClosedTabsMaxCount}.\nClosed tab retention days must be {MinClosedTabsRetentionDays}–{MaxClosedTabsRetentionDays}.\nDrawing shape sizes must be {MinDrawingShapeSizePx}–{MaxDrawingShapeSizePx} px.\nDrawing snap threshold must be 2–80 px.\nDrawing arrow margin must be {MinDrawingArrowClearanceMarginPx}–{MaxDrawingArrowClearanceMarginPx} px.\nDrawing arrow label horizontal angle must be {MinDrawingArrowHorizontalLabelAngleDeg}–{MaxDrawingArrowHorizontalLabelAngleDeg} deg (0 = disabled).",
+                MessageBox.Show($"Auto-save must be >= 5 seconds.\nUptime heartbeat interval must be selected (1, 2, 3, 4, 5, 6, or 10 minutes — each divides evenly into one hour).\nInitial lines must be >= 1.\nFont size must be >= 6.\nVisual wrap column must be {MinVisualLineWrapColumn}-{MaxVisualLineWrapColumn}.\nCloud interval must be 0-50 hours and minutes in 5-minute steps (not 0h 0m).\nColor values must be valid WPF colors (name or #AARRGGBB).\nShortcuts must be valid key gestures.\nTab Cleanup stale days must be 1–3650.\nClosed tabs max count must be {MinClosedTabsMaxCount}–{MaxClosedTabsMaxCount}.\nClosed tab retention days must be {MinClosedTabsRetentionDays}–{MaxClosedTabsRetentionDays}.\nDrawing shape sizes must be {MinDrawingShapeSizePx}–{MaxDrawingShapeSizePx} px.\nDrawing snap threshold must be 2–80 px.\nDrawing arrow margin must be {MinDrawingArrowClearanceMarginPx}–{MaxDrawingArrowClearanceMarginPx} px.\nDrawing arrow label horizontal angle must be {MinDrawingArrowHorizontalLabelAngleDeg}–{MaxDrawingArrowHorizontalLabelAngleDeg} deg (0 = disabled).\nBook page width must be {MinDrawingPageMm}–{MaxDrawingPageWidthMm} mm and max height {MinDrawingPageMm}–{MaxDrawingPageHeightMm} mm.",
                     "Invalid settings", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         };

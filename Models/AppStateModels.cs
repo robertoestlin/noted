@@ -638,6 +638,12 @@ public sealed class WindowSettings
     /// horizontally. Per-variant theme overrides take precedence when non-zero.</summary>
     public int? DrawingArrowHorizontalLabelAngleDeg { get; set; }
 
+    /// <summary>Text width (mm) of the printed book page; width of the book frame in drawings.</summary>
+    public int? DrawingPageWidthMm { get; set; }
+
+    /// <summary>Maximum height (mm) of a drawing on the printed book page.</summary>
+    public int? DrawingPageHeightMm { get; set; }
+
     /// <summary>User additions/removals/reorder for built-in color palettes (Main, Diagrams, …).</summary>
     public Dictionary<string, PaletteCustomization>? ColorPaletteCustomizations { get; set; }
 }

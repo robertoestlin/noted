@@ -150,6 +150,8 @@ public partial class MainWindow
             DrawingShapeSizeSnapThresholdPx = _drawingShapeSizeSnapThresholdPx,
             DrawingArrowClearanceMarginPx = _drawingArrowClearanceMarginPx,
             DrawingArrowHorizontalLabelAngleDeg = _drawingArrowHorizontalLabelAngleDeg,
+            DrawingPageWidthMm = _drawingPageWidthMm,
+            DrawingPageHeightMm = _drawingPageHeightMm,
             ColorPaletteCustomizations = ReadColorPaletteCustomizationsFromSettingsFile(),
         };
 
@@ -1223,6 +1225,8 @@ public partial class MainWindow
         _drawingShapeSizeSnapThresholdPx = DefaultDrawingShapeSizeSnapThresholdPx;
         _drawingArrowClearanceMarginPx = DefaultDrawingArrowClearanceMarginPx;
         _drawingArrowHorizontalLabelAngleDeg = DefaultDrawingArrowHorizontalLabelAngleDeg;
+        _drawingPageWidthMm = DefaultDrawingPageWidthMm;
+        _drawingPageHeightMm = DefaultDrawingPageHeightMm;
     }
 
     private void ApplyBootstrapSettings(string backupFolder, string cloudBackupFolder, WindowSettings bootstrap)
@@ -1403,6 +1407,10 @@ public partial class MainWindow
             state.DrawingArrowClearanceMarginPx);
         _drawingArrowHorizontalLabelAngleDeg = NormalizeDrawingArrowHorizontalLabelAngle(
             state.DrawingArrowHorizontalLabelAngleDeg);
+        _drawingPageWidthMm = NormalizeDrawingPageMm(
+            state.DrawingPageWidthMm, MaxDrawingPageWidthMm, DefaultDrawingPageWidthMm);
+        _drawingPageHeightMm = NormalizeDrawingPageMm(
+            state.DrawingPageHeightMm, MaxDrawingPageHeightMm, DefaultDrawingPageHeightMm);
 
         var stored = DrawingDefaultSizesStore.Load(_backupFolder);
         if (stored != null)
