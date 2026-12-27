@@ -2518,6 +2518,8 @@ public partial class MainWindow : Window
         clearLineOwnerItem.Click += (_, _) => ClearSelectedLineAssignments(editor);
         var bulletInfoItem = new MenuItem { Header = "Bullet stats" };
         bulletInfoItem.Click += (_, _) => ShowBulletInfoAtCaret(editor);
+        var copyImageItem = new MenuItem { Header = "Copy Image" };
+        copyImageItem.Click += (_, _) => CopyInlineImageToClipboard(editor);
         var resetImageSizeItem = new MenuItem { Header = "Reset Image Size to Original" };
         resetImageSizeItem.Click += (_, _) => ResetInlineImageSizeToOriginal(editor);
         var openImageFolderItem = new MenuItem { Header = "Show Image in Folder" };
@@ -2558,6 +2560,7 @@ public partial class MainWindow : Window
         menu.Items.Add(moveSelectionItem);
         var sepAfterTransfer = new Separator();
         menu.Items.Add(sepAfterTransfer);
+        menu.Items.Add(copyImageItem);
         menu.Items.Add(resetImageSizeItem);
         menu.Items.Add(openImageFolderItem);
         menu.Items.Add(createDrawingItem);
@@ -2615,6 +2618,7 @@ public partial class MainWindow : Window
             bool canAssign = doc != null && _users.Count > 0;
             assignLineOwnerItem.IsEnabled = showSelectionAndLineMenus && canAssign;
             clearLineOwnerItem.IsEnabled = showSelectionAndLineMenus && doc != null;
+            copyImageItem.IsEnabled = CanCopyInlineImageAtCaret(editor);
             resetImageSizeItem.IsEnabled = CanResetInlineImageSizeAtCaret(editor);
             openImageFolderItem.IsEnabled = CanShowInlineImageInFolderAtCaret(editor);
             bool canEditDrawing = CanEditDrawingAtCaret(editor);
@@ -2826,6 +2830,34 @@ public partial class MainWindow : Window
 
         editor.TextArea.Caret.Location = position.Value.Location;
         editor.Select(editor.CaretOffset, 0);
+    }
+
+    private bool CanCopyInlineImageAtCaret(TextEditor editor)
+        => TryGetInlineImageMarkerAtCaret(editor, out _, out var marker)
+            && CanRenderInlineImageLine(editor, marker);
+
+    /// <summary>Copies the image at its original resolution, regardless of the size it is shown at.</summary>
+    private void CopyInlineImageToClipboard(TextEditor editor)
+    {
+        if (!TryGetInlineImageMarkerAtCaret(editor, out _, out var marker))
+            return;
+
+        if (!TryGetInlineImageSource(editor, marker.FileName, out var imageSource))
+        {
+            MessageBox.Show("Could not read the image.", "Copy image",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetImage(imageSource);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not copy image:\n{ex.Message}", "Copy image",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private bool CanResetInlineImageSizeAtCaret(TextEditor editor)

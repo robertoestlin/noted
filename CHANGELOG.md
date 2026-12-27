@@ -6,4 +6,5 @@
 - Book frame in drawings shows how much room there is on the page.
 - Create a drawing by right-clicking in the text. The drawing window opens maximized.
 - Wide images are shown no wider than the line, and can be resized from there.
+- Copy an image to the clipboard by right-clicking it.
 - Fixes for large drawings and for drawings on long-term and documentation pages.
