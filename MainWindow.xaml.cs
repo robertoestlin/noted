@@ -352,7 +352,7 @@ public partial class MainWindow : Window
     private int _inlineImageResizeLineNumber;
     private string _inlineImageResizeFileName = string.Empty;
     private double _inlineImageResizeStartX;
-    private int _inlineImageResizeStartScalePercent;
+    private double _inlineImageResizeStartWidth;
     private int _inlineImageResizeCurrentScalePercent;
     private bool _isSelectionCursorClipActive;
     private TextEditor? _selectionCursorClipEditor;
@@ -672,6 +672,21 @@ public partial class MainWindow : Window
                         : _selectedLineBrushProvider();
 
                 bool isCaretLine = line.LineNumber == _caretLineProvider();
+
+                // An image is marked by itself. Only a line highlight still covers the full width.
+                if (visualLine.Elements.Any(element => element is InlineObjectElement))
+                {
+                    if (isHighlighted || isCriticalHighlighted)
+                    {
+                        drawingContext.DrawRectangle(
+                            isCriticalHighlighted ? _criticalBrushProvider() : _normalBrushProvider(),
+                            null,
+                            new Rect(0, lineRects[0].Top, drawWidth, lineRects[0].Height));
+                    }
+                    if (isSelected)
+                        drawingContext.DrawRectangle(brush, isCaretLine ? CaretLineBorderPen : null, lineRects[0]);
+                    continue;
+                }
 
                 foreach (var rect in lineRects)
                 {
@@ -1534,6 +1549,7 @@ public partial class MainWindow : Window
         editor.TextArea.TextView.ElementGenerators.Add(new ImageLineElementGenerator(
             (line, marker) => CreateInlineImageElement(editor, line.LineNumber, marker),
             marker => _showInlineImages && CanRenderInlineImageLine(editor, marker)));
+        KeepInlineImagesWithinLineWidth(editor);
         editor.TextArea.TextView.LineTransformers.Add(new HorizontalRuleTextMaskingTransformer(() => _showHorizontalRuler));
         editor.TextArea.TextView.LineTransformers.Add(new FancyBulletTextMaskingTransformer(() => _fancyBulletsEnabled));
         editor.TextArea.TextView.LineTransformers.Add(new SmileyTextMaskingTransformer(() => _showSmileys));
@@ -2082,13 +2098,11 @@ public partial class MainWindow : Window
             Margin = new Thickness(2)
         };
 
-        void ApplyScale(int scalePercent)
-        {
-            image.Width = baseWidth * scalePercent / 100.0;
-            image.Height = baseHeight * scalePercent / 100.0;
-        }
-
-        ApplyScale(currentScalePercent);
+        // Only the shown size is limited to the line width; the file and the marker stay as they are.
+        var maxWidth = GetInlineImageMaxWidth(editor);
+        image.Width = Math.Min(baseWidth * currentScalePercent / 100.0, maxWidth);
+        image.Height = baseHeight * image.Width / baseWidth;
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
 
         var border = new Border
         {
@@ -2153,7 +2167,7 @@ public partial class MainWindow : Window
             _inlineImageResizeLineNumber = 0;
             _inlineImageResizeFileName = string.Empty;
             _inlineImageResizeStartX = 0;
-            _inlineImageResizeStartScalePercent = 100;
+            _inlineImageResizeStartWidth = 0;
             _inlineImageResizeCurrentScalePercent = 100;
             editor.TextArea.TextView.Redraw();
         }
@@ -2169,8 +2183,7 @@ public partial class MainWindow : Window
 
             double currentX = e.GetPosition(editor).X;
             double deltaX = currentX - _inlineImageResizeStartX;
-            int nextScalePercent = (int)Math.Round(_inlineImageResizeStartScalePercent + deltaX, MidpointRounding.AwayFromZero);
-            nextScalePercent = Math.Max(1, Math.Min(400, nextScalePercent));
+            int nextScalePercent = GetDraggedInlineImageScalePercent(baseWidth, maxWidth, _inlineImageResizeStartWidth + deltaX);
             if (nextScalePercent == _inlineImageResizeCurrentScalePercent)
                 return;
 
@@ -2206,7 +2219,7 @@ public partial class MainWindow : Window
             _inlineImageResizeLineNumber = lineNumber;
             _inlineImageResizeFileName = marker.FileName;
             _inlineImageResizeStartX = e.GetPosition(editor).X;
-            _inlineImageResizeStartScalePercent = currentScalePercent;
+            _inlineImageResizeStartWidth = image.Width;
             _inlineImageResizeCurrentScalePercent = currentScalePercent;
 
             editor.PreviewMouseMove += EditorOnPreviewMouseMove;
@@ -2218,6 +2231,53 @@ public partial class MainWindow : Window
         };
 
         return border;
+    }
+
+    /// <summary>Widest an inline image can be shown without passing the end of the line. Room for the
+    /// vertical scroll bar is always left, so showing or hiding it doesn't change the image size.</summary>
+    private static double GetInlineImageMaxWidth(TextEditor editor)
+    {
+        const double imageFrameWidth = 18;
+        var textView = editor.TextArea.TextView;
+        if (editor.ActualWidth <= 0 || !textView.IsDescendantOf(editor))
+            return double.PositiveInfinity;
+
+        var left = textView.TranslatePoint(new Point(0, 0), editor).X;
+        var visibleWidth = editor.ActualWidth - left - editor.Padding.Right - SystemParameters.VerticalScrollBarWidth;
+        return Math.Max(40, Math.Min(visibleWidth, textView.MaxWidth) - imageFrameWidth);
+    }
+
+    /// <summary>Scale for an image dragged to a width. A large image dragged to the full line width gets
+    /// 100%, so that it keeps following the line width.</summary>
+    private static int GetDraggedInlineImageScalePercent(double baseWidth, double maxWidth, double width)
+    {
+        if (width >= maxWidth && baseWidth >= maxWidth)
+            return 100;
+
+        var percent = Math.Min(width, maxWidth) / baseWidth * 100;
+        return (int)Math.Max(1, Math.Min(400, Math.Round(percent, MidpointRounding.AwayFromZero)));
+    }
+
+    /// <summary>Refits inline images when the line width changes, for example when the window is resized.</summary>
+    private void KeepInlineImagesWithinLineWidth(TextEditor editor)
+    {
+        var textView = editor.TextArea.TextView;
+        double lastMaxWidth = double.NaN;
+        void Refit()
+        {
+            var maxWidth = GetInlineImageMaxWidth(editor);
+            if (Math.Abs(maxWidth - lastMaxWidth) < 0.5)
+                return;
+            lastMaxWidth = maxWidth;
+            if (!textView.VisualLinesValid
+                || textView.VisualLines.Any(line => line.Elements.Any(element => element is InlineObjectElement)))
+            {
+                textView.Redraw();
+            }
+        }
+
+        editor.SizeChanged += (_, _) => Refit();
+        textView.SizeChanged += (_, _) => Refit();
     }
 
     private static bool IsDescendantOf(DependencyObject? source, DependencyObject ancestor)
