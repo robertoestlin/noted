@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>logo\noted.ico</ApplicationIcon>
     <Version>0.15.0-alpha</Version>
     <AssemblyInformationalVersion>0.15.0-alpha</AssemblyInformationalVersion>
   </PropertyGroup>
@@ -19,6 +20,7 @@
   <ItemGroup>
     <Compile Remove="Heartbeat\**\*.cs" />
     <Resource Include="logo\logo.png" />
+    <Resource Include="logo\noted.ico" />
     <Resource Include="logo\friday.png" />
     <Resource Include="logo\world-map-equirectangular.png" />
     <Resource Include="Assets\MessageOverlayGnome.png" />

@@ -8,7 +8,7 @@
         MinHeight="360"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterOwner"
-        Icon="logo/logo.png">
+        Icon="logo/noted.ico">
     <Window.Resources>
         <Style x:Key="GridCellTextStyle" TargetType="TextBox">
             <Setter Property="FontFamily" Value="Consolas"/>

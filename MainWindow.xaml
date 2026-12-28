@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="Noted" Height="700" Width="1100" MinWidth="600" MinHeight="300"
-        Icon="logo/logo.png"
+        Icon="logo/noted.ico"
         Closing="Window_Closing"
         Closed="Window_Closed">
 

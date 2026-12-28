@@ -8,7 +8,7 @@
         MinHeight="300"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterOwner"
-        Icon="logo/logo.png">
+        Icon="logo/noted.ico">
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
