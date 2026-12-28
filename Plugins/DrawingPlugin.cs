@@ -872,7 +872,7 @@ internal sealed class ThemeDisplayNameConverter : IValueConverter
 
 internal static class DrawingThemeStore
 {
-    private const string FolderName = @"c:\tools\backup\noted";
+    private static string FolderName => Noted.Services.DataFolder.Current;
     private const string FileName = "drawing-themes.json";
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 

@@ -151,7 +151,7 @@ public partial class MainWindow : Window
     private const int MinClosedTabsRetentionDays = 0;
     private const int MaxClosedTabsRetentionDays = 3650;
 
-    private static string DefaultBackupFolder() => @"c:\tools\backup\noted";
+    private static string DefaultBackupFolder() => DataFolder.Current;
     private static string DefaultCloudBackupFolder() => Path.Combine(DefaultBackupFolder(), "cloud");
 
     private string _backupFolder = DefaultBackupFolder();
@@ -1308,6 +1308,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        if (DataFolder.IsCustom)
+            Title = $"Noted TEST - {DataFolder.Current}";
         RunStartupVersionProbeSnapshotAndLog();
 
         // Routed commands -> our handlers

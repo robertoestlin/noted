@@ -29,7 +29,7 @@ internal sealed class ImageToColorHistoryEntry
 
 internal static class ImageToColorHistoryStore
 {
-    private const string FolderName = @"c:\tools\backup\noted";
+    private static string FolderName => Noted.Services.DataFolder.Current;
     private const string FileName = "image-to-color-history.json";
     private const int MaxEntries = 100;
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };

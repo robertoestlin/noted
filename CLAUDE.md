@@ -30,3 +30,34 @@ Close Noted before rebuilding; Windows locks the output files while it runs.
 ```
 /init '/mnt/c/Program Files/dotnet/dotnet.exe' dotnet build Noted.csproj -c Debug
 ```
+
+# Branches
+
+- Always make changes on a feature branch, never directly on `main`. Give it a short name that says what it is about.
+- Give each feature its own git worktree (`git worktree add --no-track ../Noted-<branch> -b <branch> origin/main`), beside the main folder and not inside it. Use `-` instead of `/` in branch names.
+- Commit and push milestones to the feature branch as you go, without asking. A milestone is a step that builds without errors and has been tried in the app when it changes something visible.
+- Never merge a branch or push to `main` without asking first.
+- Before merging, run `git fetch` and check `git log HEAD..origin/main`. If `main` has new commits, merge them into the branch, resolve conflicts there, and build and test again.
+- Squash when merging, so the branch becomes one commit on `main`.
+- After the merge is pushed, delete the branch locally and on GitHub, along with its worktree and test notes.
+- Then offer to update the user's own Noted: close it normally (never force it), build in the main folder, start it and check that it runs. Ask before closing it.
+
+# Testing a feature
+
+- When a feature is complete or needs to be tested, tell the user:
+  - What has changed, in a few plain sentences about what they will see in the app.
+  - What to test, as short steps: where to click and what should happen.
+  - End with: Type "run" and I start it for you. Below it, give the command for starting it themselves: `cd /mnt/c/git/Noted-<branch> && ./run-feature.sh`
+- When the user types "run", run `./run-feature.sh` from the worktree of the feature being discussed, check that it started, and say which window to look for. If several features are ready and it isn't clear which one is meant, ask.
+- `run-feature.sh` builds the branch and runs it as `Noted-<branch>.exe` with its own test notes, beside the user's own Noted.
+- Never run a feature build on the user's real notes in `c:\tools\backup\noted`.
+- Only close test copies you started. Never close `Noted.exe` without asking.
+
+# Releases
+
+- Only make a release when asked, and only on `main`, with `create-new-release.sh`. Its commit and tag are the exception to the feature branch rule. Ask before pushing them.
+
+# Commits
+
+- Write short commit messages, the way a person would: one plain line saying what changed.
+- No "Co-Authored-By" line, and no other mention of Claude or AI in commit messages or branch names.

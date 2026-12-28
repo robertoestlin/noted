@@ -47,7 +47,7 @@ public sealed class ColorPaletteService
         _backupFolder = NormalizeBackupFolder(backupFolder ?? SharedBackupFolder);
     }
 
-    public static string DefaultBackupFolder() => @"c:\tools\backup\noted";
+    public static string DefaultBackupFolder() => DataFolder.Current;
 
     public string FilePath => Path.Combine(_backupFolder, PalettesFileName);
 
