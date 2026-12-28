@@ -2377,7 +2377,7 @@ public partial class MainWindow
                 SaveClosedTabHistory();
 
                 // Apply font to all open editors
-                var family = new FontFamily(_fontFamily);
+                var family = EditorFont.Resolve(_fontFamily);
                 var weight = FontWeight.FromOpenTypeWeight(_fontWeight);
                 foreach (var doc in _docs.Values)
                 {

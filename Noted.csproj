@@ -24,6 +24,7 @@
     <Resource Include="logo\friday.png" />
     <Resource Include="logo\world-map-equirectangular.png" />
     <Resource Include="Assets\MessageOverlayGnome.png" />
+    <Resource Include="Assets\Fonts\SourceCodePro\*.ttf" />
   </ItemGroup>
 
   <ItemGroup>
@@ -34,6 +35,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Plugins\resources\drawing\themes\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\Fonts\SourceCodePro\OFL.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Plugins\resources\project-line-counter\*.json">

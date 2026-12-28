@@ -207,9 +207,9 @@ public partial class MainWindow : Window
     private const int MaxVisualLineWrapColumn = 400;
     private const int ControlArrowLineJump = 10;
     private const int DefaultTabCleanupStaleDays = 30;
-    private const string DefaultFontFamily = "Consolas, Courier New";
-    private const double DefaultFontSize = 13;
-    private const int DefaultFontWeight = 400;
+    private const string DefaultFontFamily = EditorFont.DefaultFamily;
+    private const double DefaultFontSize = EditorFont.DefaultSize;
+    private const int DefaultFontWeight = EditorFont.DefaultWeight;
     private const string DefaultShortcutNewPrimary = "Ctrl+N";
     private const string DefaultShortcutNewSecondary = "Ctrl+T";
     private const string DefaultShortcutCloseTab = "Ctrl+W";
@@ -1538,7 +1538,7 @@ public partial class MainWindow : Window
     {
         var editor = new TextEditor
         {
-            FontFamily = new FontFamily(_fontFamily),
+            FontFamily = EditorFont.Resolve(_fontFamily),
             FontSize = ClampedEditorDisplayFontSize(),
             FontWeight = FontWeight.FromOpenTypeWeight(_fontWeight),
             ShowLineNumbers = true,
@@ -3540,7 +3540,7 @@ public partial class MainWindow : Window
         double next = Math.Max(6, Math.Min(72, _fontSize + _sessionEditorFontZoomDelta + step));
         _sessionEditorFontZoomDelta = next - _fontSize;
 
-        var family = new FontFamily(_fontFamily);
+        var family = EditorFont.Resolve(_fontFamily);
         foreach (var doc in _docs.Values)
         {
             doc.Editor.FontFamily = family;

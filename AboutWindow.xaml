@@ -42,6 +42,8 @@ While Noted is the foreground app, you can switch workspaces with:
 Win+1 — Short-Term Notes
 Win+2 — Long-Term Notes
 Win+3 — Documentation
+
+Includes the font Source Code Pro, © Adobe, under the SIL Open Font License 1.1 (https://openfontlicense.org).
                 </TextBlock>
             </ScrollViewer>
         </Border>
