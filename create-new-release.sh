@@ -5,6 +5,7 @@ usage() {
   echo "Usage: $(basename "$0") [--allow-republish] <x.y.z>" >&2
   echo "  Updates version strings in source (MainWindow.xaml footer; Noted.csproj <Version> and" >&2
   echo "  <AssemblyInformationalVersion>), runs publish, commits, and adds git tag v<x.y.z>." >&2
+  echo "  Only stable versions are published: 0.99.0-alpha in the source is released as 0.99.0." >&2
   echo "  New version must be greater than <Version> in Noted.csproj unless --allow-republish" >&2
   echo "  is used with an explicit x.y.z to rebuild that same version (moves tag v<x.y.z> if set)." >&2
   exit 1
@@ -60,9 +61,10 @@ if [ "${NEW}" = "${OLD}" ]; then
     exit 1
   fi
 else
-  # Lexicographic version sort: smaller version sorts first
-  first="$(printf '%s\n' "${OLD}" "${NEW}" | sort -V | head -1)"
-  if [ "${first}" = "${NEW}" ]; then
+  # 0.99.0-alpha comes before 0.99.0, but sort -V puts it after, so compare without the suffix.
+  OLD_BASE="${OLD%%-*}"
+  first="$(printf '%s\n' "${OLD_BASE}" "${NEW}" | sort -V | head -1)"
+  if [ "${NEW}" != "${OLD_BASE}" ] && [ "${first}" = "${NEW}" ]; then
     echo "error: new version (${NEW}) must be greater than current version (${OLD})" >&2
     exit 1
   fi

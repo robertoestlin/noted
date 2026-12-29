@@ -21,6 +21,11 @@ if [ -z "${VERSION}" ]; then
   echo "error: could not read <Version> from ${PROJECT}" >&2
   exit 1
 fi
+# Checked before anything in dist is touched, so a refused build leaves the stable exe in place.
+if ! [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "error: ${VERSION} is not a stable version. Only x.y.z is published to dist, never alpha builds." >&2
+  exit 1
+fi
 VERSIONED_EXE="Noted-${VERSION}.exe"
 
 # WSL: its own dotnet is a Linux SDK, which can't build a WPF app, and it can't open c:/ paths.
