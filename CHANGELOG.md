@@ -11,5 +11,9 @@
 - Source Code Pro is included and is the default font (size 15, medium). Your own font settings are kept.
 - Diagrams Improved is the default theme in drawings. A theme you have already used is kept.
 - JSON Pretty keeps the last 50 in a history, and has a button for sample JSON.
+- Project Line Counter has project types for WPF, Next.js and Azure DevOps, and finds the type from the folder. Choose another type to keep that one.
+- Project Line Counter always counts `.env*`, `.sh`, `.yml`, `.yaml` and PowerShell files, and never `.svg`, `.docx`, `.txt`, `.ttf`, `.tsbuildinfo` or `.gitattributes`. Change it under Settings > Always Count and Ignore Files.
+- Project Line Counter shows ignored files and files that were not counted in separate lists.
+- Project Line Counter skips `node_modules`, `.next` and `.git` in web projects and counts `.mjs`. It never counts `package-lock.json`, and the window no longer freezes while counting.
 - The task panel is open by default in new installs. If you have closed it, it stays closed.
 - Fixes for large drawings and for drawings on long-term and documentation pages.

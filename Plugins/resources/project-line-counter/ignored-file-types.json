@@ -7,10 +7,12 @@
     ".class",
     ".dll",
     ".docp",
+    ".docx",
     ".drawio",
     ".dtmp",
     ".exe",
     ".gif",
+    ".gitattributes",
     ".gitignore",
     ".ico",
     ".jar",
@@ -23,6 +25,10 @@
     ".pdb",
     ".pdf",
     ".png",
+    ".svg",
+    ".tsbuildinfo",
+    ".ttf",
+    ".txt",
     ".zip"
   ]
 }

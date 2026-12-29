@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -30,8 +32,14 @@ public partial class MainWindow
     [
         ".exe", ".dll", ".pdb", ".obj", ".bin", ".cache", ".class", ".jar",
         ".png", ".jpg", ".jpeg", ".gif", ".ico", ".zip", ".7z", ".pdf", ".mid", ".midi", ".gitignore", ".md",
-        ".bkp", ".dtmp", ".drawio"
+        ".bkp", ".dtmp", ".drawio", ".svg", ".docx", ".tsbuildinfo", ".txt",
+        ".gitattributes", ".ttf"
     ];
+
+    /// <summary>File types that are counted in every project, whatever its type. An entry ending with
+    /// <c>*</c> matches the start of the file name, so <c>.env*</c> also covers <c>.env.local</c>.</summary>
+    private static readonly string[] DefaultProjectLineCounterAlwaysCountedFileTypes =
+        [".env*", ".ps1", ".psd1", ".psm1", ".sh", ".yaml", ".yml"];
 
     private static IReadOnlyList<string>? _defaultProjectLineCounterIgnoredFileTypesCache;
 
@@ -73,8 +81,36 @@ public partial class MainWindow
     private static List<string> ComputeEffectiveIgnoredFileTypes(
         IEnumerable<string>? added,
         IEnumerable<string>? removed)
+        => ComputeEffectiveFileTypes(DefaultProjectLineCounterIgnoredFileTypes, added, removed);
+
+    private static List<string> ComputeEffectiveAlwaysCountedFileTypes(
+        IEnumerable<string>? added,
+        IEnumerable<string>? removed)
+        => ComputeEffectiveFileTypes(DefaultProjectLineCounterAlwaysCountedFileTypes, added, removed);
+
+    /// <summary>Adding undoes an earlier removal. Only entries that are not built in go into the Added list.</summary>
+    private static void AddGlobalFileType(string fileType, IReadOnlyList<string> defaults, List<string> added, List<string> removed)
     {
-        var defaults = DefaultProjectLineCounterIgnoredFileTypes;
+        removed.RemoveAll(value => string.Equals(value, fileType, StringComparison.OrdinalIgnoreCase));
+        if (!defaults.Contains(fileType, StringComparer.OrdinalIgnoreCase)
+            && !added.Contains(fileType, StringComparer.OrdinalIgnoreCase))
+            added.Add(fileType);
+    }
+
+    /// <summary>Built-in entries go onto the Removed list. Entries the user added are dropped.</summary>
+    private static void RemoveGlobalFileType(string fileType, IReadOnlyList<string> defaults, List<string> added, List<string> removed)
+    {
+        added.RemoveAll(value => string.Equals(value, fileType, StringComparison.OrdinalIgnoreCase));
+        if (defaults.Contains(fileType, StringComparer.OrdinalIgnoreCase)
+            && !removed.Contains(fileType, StringComparer.OrdinalIgnoreCase))
+            removed.Add(fileType);
+    }
+
+    private static List<string> ComputeEffectiveFileTypes(
+        IReadOnlyList<string> defaults,
+        IEnumerable<string>? added,
+        IEnumerable<string>? removed)
+    {
         var addedNorm = NormalizeProjectLineCounterFileTypes(added);
         var removedSet = new HashSet<string>(
             NormalizeProjectLineCounterFileTypes(removed),
@@ -243,24 +279,247 @@ public partial class MainWindow
         }
     }
 
+    private const string CSharpTypeName = "C#";
+    private const string WpfTypeName = "WPF";
+    private const string NextJsTypeName = "Next.js";
+    private const string WebTypeName = "Web";
+    private const string AzureDevOpsTypeName = "Azure DevOps";
+
+    /// <summary>Raise when built-in types are added or changed, and handle it in
+    /// <see cref="UpgradeProjectLineCounterTypes"/>.</summary>
+    private const int CurrentProjectLineCounterTypesVersion = 2;
+
+    /// <summary>File types and folders the C# type always has. They are also added to a C# type saved
+    /// by older versions.</summary>
+    private static readonly string[] RequiredCSharpFileTypes = [".config", ".ps1", ".sh", ".yaml", ".yml"];
+    private static readonly string[] RequiredCSharpIgnoredFolders = [".git", "bin", "obj"];
+
+    private static readonly string[] CSharpFileTypes =
+        [".cs", ".csproj", ".sln", ".xml", ".json", .. RequiredCSharpFileTypes];
+    private static readonly string[] WebFileTypes =
+        [".js", ".mjs", ".ts", ".tsx", ".jsx", ".html", ".css", ".scss", ".json"];
+    private static readonly string[] WebIgnoredFolders = [".git", ".next", "node_modules"];
+    private static readonly string[] AzureDevOpsFileTypes =
+        [".yml", ".yaml", ".ps1", ".psm1", ".psd1", ".sh", ".cmd", ".bat", ".json", ".bicep", ".bicepparam", ".tf", ".tfvars"];
+    private static readonly string[] AzureDevOpsIgnoredFolders = [".git", ".terraform"];
+
+    /// <summary>Files that are never counted, whatever the project type.</summary>
+    private static readonly HashSet<string> ProjectLineCounterSkippedFileNames =
+        new(StringComparer.OrdinalIgnoreCase) { ".gitignore", "package-lock.json" };
+
     private static List<ProjectLineCounterType> BuildDefaultProjectLineCounterTypes()
         =>
         [
-            new ProjectLineCounterType
-            {
-                Name = "C#",
-                FileTypes = [".cs", ".csproj", ".sln", ".xaml", ".xml", ".json", ".yaml", ".yml", ".config", ".ps1", ".sh"],
-                IgnoredFileTypes = [],
-                IgnoredFolders = [".git", "bin", "obj"]
-            },
-            new ProjectLineCounterType
-            {
-                Name = "Web",
-                FileTypes = [".js", ".ts", ".tsx", ".jsx", ".html", ".css", ".scss", ".json"],
-                IgnoredFileTypes = [],
-                IgnoredFolders = []
-            }
+            BuildProjectLineCounterType(CSharpTypeName, null, CSharpFileTypes, RequiredCSharpIgnoredFolders),
+            BuildProjectLineCounterType(WpfTypeName, null, [.. CSharpFileTypes, ".xaml"], RequiredCSharpIgnoredFolders),
+            BuildProjectLineCounterType(NextJsTypeName, null, WebFileTypes, WebIgnoredFolders),
+            BuildProjectLineCounterType(WebTypeName, null, WebFileTypes, WebIgnoredFolders),
+            BuildProjectLineCounterType(AzureDevOpsTypeName, null, AzureDevOpsFileTypes, AzureDevOpsIgnoredFolders)
         ];
+
+    /// <summary>The type a project gets until another is detected or chosen.</summary>
+    private static string DefaultProjectLineCounterTypeName(IReadOnlyCollection<ProjectLineCounterType> types)
+        => (types.FirstOrDefault(type => string.Equals(type.Name, CSharpTypeName, StringComparison.OrdinalIgnoreCase))
+            ?? types.FirstOrDefault())?.Name ?? string.Empty;
+
+    /// <summary>A type with everything <paramref name="basedOn"/> has, plus the given file types and folders.</summary>
+    private static ProjectLineCounterType BuildProjectLineCounterType(
+        string name,
+        ProjectLineCounterType? basedOn,
+        IEnumerable<string> fileTypes,
+        IEnumerable<string> ignoredFolders)
+        => new()
+        {
+            Name = name,
+            FileTypes = NormalizeProjectLineCounterFileTypes((basedOn?.FileTypes ?? []).Concat(fileTypes)),
+            IgnoredFileTypes = NormalizeProjectLineCounterFileTypes(basedOn?.IgnoredFileTypes),
+            IgnoredFolders = NormalizeProjectLineCounterIgnoredFolders((basedOn?.IgnoredFolders ?? []).Concat(ignoredFolders))
+        };
+
+    /// <summary>Adds the built-in types that are new since the types were saved. WPF and Next.js start from
+    /// the user's own C# and Web types, so changes made to those also apply to projects that move over.</summary>
+    private static List<ProjectLineCounterType>? UpgradeProjectLineCounterTypes(
+        List<ProjectLineCounterType>? types,
+        int? savedVersion)
+    {
+        if (types == null || types.Count == 0)
+            return types;
+
+        int IndexOf(string name) => types.FindIndex(type =>
+            string.Equals(type?.Name?.Trim(), name, StringComparison.OrdinalIgnoreCase));
+
+        if ((savedVersion ?? 0) < 1)
+        {
+            var csharpIndex = IndexOf(CSharpTypeName);
+            if (csharpIndex >= 0 && IndexOf(WpfTypeName) < 0)
+            {
+                types.Add(BuildProjectLineCounterType(
+                    WpfTypeName, types[csharpIndex], [.. CSharpFileTypes, ".xaml"], RequiredCSharpIgnoredFolders));
+            }
+
+            var webIndex = IndexOf(WebTypeName);
+            if (webIndex >= 0)
+            {
+                types[webIndex] = BuildProjectLineCounterType(
+                    types[webIndex].Name, types[webIndex], [".mjs"], WebIgnoredFolders);
+                if (IndexOf(NextJsTypeName) < 0)
+                    types.Add(BuildProjectLineCounterType(NextJsTypeName, types[webIndex], WebFileTypes, WebIgnoredFolders));
+            }
+        }
+
+        if ((savedVersion ?? 0) < 2 && IndexOf(AzureDevOpsTypeName) < 0)
+        {
+            types.Add(BuildProjectLineCounterType(
+                AzureDevOpsTypeName, null, AzureDevOpsFileTypes, AzureDevOpsIgnoredFolders));
+        }
+
+        return types;
+    }
+
+    /// <summary>Finds the project type from the project files in the folder and up to three levels below it.
+    /// The files closest to the top decide between .NET and web; then WPF or Next.js is chosen if any of the
+    /// projects uses it. Azure DevOps is only chosen when there is no .NET or web project, since those often
+    /// have pipelines of their own. Returns null when nothing is recognized.</summary>
+    private static string? DetectProjectLineCounterType(string projectFolder, CancellationToken cancellationToken)
+    {
+        const int maxDepth = 3;
+        const int maxFolders = 400;
+        int? dotNetDepth = null;
+        int? webDepth = null;
+        var usesWpf = false;
+        var usesNext = false;
+        var hasPipelines = false;
+        var yamlFiles = new List<string>();
+
+        var pending = new Queue<(string Folder, int Depth)>();
+        pending.Enqueue((projectFolder, 0));
+        for (var visited = 0; pending.Count > 0 && visited < maxFolders; visited++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var (folder, depth) = pending.Dequeue();
+            try
+            {
+                foreach (var file in Directory.GetFiles(folder))
+                {
+                    var name = Path.GetFileName(file).ToLowerInvariant();
+                    if (name.EndsWith(".csproj") || name == "directory.build.props")
+                    {
+                        dotNetDepth ??= depth;
+                        usesWpf = usesWpf || ProjectFileUsesWpf(file);
+                    }
+                    else if (name.EndsWith(".sln") || name.EndsWith(".slnx"))
+                    {
+                        dotNetDepth ??= depth;
+                    }
+                    else if (name == "package.json")
+                    {
+                        webDepth ??= depth;
+                        usesNext = usesNext || PackageJsonUsesNext(file);
+                    }
+                    else if (name is "next.config.js" or "next.config.mjs" or "next.config.ts")
+                    {
+                        webDepth ??= depth;
+                        usesNext = true;
+                    }
+                    else if (name == "index.html")
+                    {
+                        webDepth ??= depth;
+                    }
+                    else if (name.EndsWith(".yml") || name.EndsWith(".yaml"))
+                    {
+                        hasPipelines = hasPipelines || name.StartsWith("azure-pipelines") || name.StartsWith("azure-pipeline.");
+                        yamlFiles.Add(file);
+                    }
+                }
+
+                if (depth == maxDepth)
+                    continue;
+                foreach (var child in Directory.GetDirectories(folder))
+                {
+                    var name = Path.GetFileName(child).ToLowerInvariant();
+                    hasPipelines = hasPipelines || name is ".azuredevops" or ".azure-pipelines";
+                    if (!name.StartsWith('.') && name is not ("node_modules" or "bin" or "obj" or "dist"))
+                        pending.Enqueue((child, depth + 1));
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Skip folders we cannot access.
+            }
+        }
+
+        if (dotNetDepth != null && (webDepth == null || dotNetDepth <= webDepth))
+            return usesWpf ? WpfTypeName : CSharpTypeName;
+        if (webDepth != null)
+            return usesNext ? NextJsTypeName : WebTypeName;
+
+        // Pipelines and templates can have any name, so look inside some of the files too.
+        const int maxYamlFiles = 50;
+        foreach (var yamlFile in yamlFiles.Take(maxYamlFiles))
+        {
+            if (hasPipelines)
+                break;
+            cancellationToken.ThrowIfCancellationRequested();
+            hasPipelines = IsAzurePipelineFile(yamlFile);
+        }
+
+        return hasPipelines ? AzureDevOpsTypeName : null;
+    }
+
+    /// <summary>Looks for what only Azure Pipelines has, such as <c>- task: DotNetCoreCLI@2</c>.</summary>
+    private static bool IsAzurePipelineFile(string yamlFile)
+    {
+        try
+        {
+            return System.Text.RegularExpressions.Regex.IsMatch(
+                File.ReadAllText(yamlFile),
+                @"^\s*(-\s*task:\s*['""]?[\w.-]+@\d|-\s*(pwsh|powershell|checkout):|-?\s*vmImage:)",
+                System.Text.RegularExpressions.RegexOptions.Multiline);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static bool ProjectFileUsesWpf(string projectFile)
+    {
+        // Older project files have no UseWPF, but list the WPF project type.
+        const string wpfProjectTypeGuid = "60dc8134-eba5-43b8-bcc9-bb4bc16c2548";
+        try
+        {
+            var text = File.ReadAllText(projectFile);
+            return System.Text.RegularExpressions.Regex.IsMatch(
+                    text,
+                    @"<UseWPF[^>]*>\s*true\s*</UseWPF>",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                || text.Contains(wpfProjectTypeGuid, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static bool PackageJsonUsesNext(string packageJsonFile)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(
+                File.ReadAllText(packageJsonFile),
+                new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                return false;
+            return new[] { "dependencies", "devDependencies" }.Any(section =>
+                document.RootElement.TryGetProperty(section, out var packages)
+                && packages.ValueKind == JsonValueKind.Object
+                && packages.TryGetProperty("next", out _));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return false;
+        }
+    }
 
     private static List<ProjectLineCounterType> NormalizeProjectLineCounterTypes(IEnumerable<ProjectLineCounterType>? types)
     {
@@ -297,29 +556,11 @@ public partial class MainWindow
         if (normalized.Count == 0)
             normalized = BuildDefaultProjectLineCounterTypes();
 
-        var csharpType = normalized.FirstOrDefault(type => string.Equals(type.Name, "C#", StringComparison.OrdinalIgnoreCase));
-        if (csharpType != null)
+        var csharpIndex = normalized.FindIndex(type => string.Equals(type.Name, CSharpTypeName, StringComparison.OrdinalIgnoreCase));
+        if (csharpIndex >= 0)
         {
-            csharpType.FileTypes ??= [];
-            foreach (var required in new[] { ".config", ".ps1", ".sh", ".yaml", ".yml" })
-            {
-                if (!csharpType.FileTypes.Contains(required, StringComparer.OrdinalIgnoreCase))
-                    csharpType.FileTypes.Add(required);
-            }
-
-            csharpType.FileTypes = csharpType.FileTypes
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            csharpType.IgnoredFolders ??= [];
-            foreach (var requiredFolder in new[] { ".git", "bin", "obj" })
-            {
-                if (!csharpType.IgnoredFolders.Contains(requiredFolder, StringComparer.OrdinalIgnoreCase))
-                    csharpType.IgnoredFolders.Add(requiredFolder);
-            }
-
-            csharpType.IgnoredFolders = NormalizeProjectLineCounterIgnoredFolders(csharpType.IgnoredFolders);
+            normalized[csharpIndex] = BuildProjectLineCounterType(
+                normalized[csharpIndex].Name, normalized[csharpIndex], RequiredCSharpFileTypes, RequiredCSharpIgnoredFolders);
         }
 
         return normalized;
@@ -330,7 +571,7 @@ public partial class MainWindow
         IReadOnlyCollection<ProjectLineCounterType> knownTypes,
         IReadOnlyCollection<string>? globalIgnoredFileTypes)
     {
-        var defaultTypeName = knownTypes.FirstOrDefault()?.Name ?? string.Empty;
+        var defaultTypeName = DefaultProjectLineCounterTypeName(knownTypes);
         var knownTypeNames = new HashSet<string>(knownTypes.Select(type => type.Name), StringComparer.OrdinalIgnoreCase);
         var globals = NormalizeProjectLineCounterFileTypes(globalIgnoredFileTypes);
 
@@ -379,7 +620,8 @@ public partial class MainWindow
                     FolderPath = folderPath,
                     TypeName = typeName,
                     IncludedFileTypeOverrides = includeExtrasOnly,
-                    ExcludedFileTypeOverrides = excludeExtrasOnly
+                    ExcludedFileTypeOverrides = excludeExtrasOnly,
+                    AutoDetectType = project?.AutoDetectType
                 };
             })
             .Where(project => project.Name.Length > 0)
@@ -401,6 +643,10 @@ public partial class MainWindow
         public int CountedFiles { get; set; }
         public long CountedLines { get; set; }
         public int NotCountedFileCount { get; set; }
+        /// <summary>Files and whole folders that were skipped by a rule.</summary>
+        public List<string> Ignored { get; } = [];
+        public int IgnoredFileCount { get; set; }
+        public int IgnoredFolderCount { get; set; }
     }
 
     private static bool TryMatchIgnoredFolderRule(string rootFolder, string directoryPath, IReadOnlyCollection<string> ignoredFolderRules, out string matchedRule)
@@ -472,18 +718,22 @@ public partial class MainWindow
         string projectFolder,
         IReadOnlyCollection<string> selectedTypeFileTypes,
         IReadOnlyCollection<string> ignoredFileTypes,
-        IReadOnlyCollection<string> ignoredFolders)
+        IReadOnlyCollection<string> ignoredFolders,
+        CancellationToken cancellationToken)
     {
         var result = new ProjectLineCounterResult();
         var typeSet = new HashSet<string>(selectedTypeFileTypes, StringComparer.OrdinalIgnoreCase);
         var ignoredSet = new HashSet<string>(ignoredFileTypes, StringComparer.OrdinalIgnoreCase);
         var ignoredFolderSet = new HashSet<string>(ignoredFolders, StringComparer.OrdinalIgnoreCase);
         var byFileType = new Dictionary<string, (int Files, long Lines)>(StringComparer.OrdinalIgnoreCase);
+        // Entries such as ".env*" match the start of the file name instead of the extension.
+        var namePatterns = typeSet.Concat(ignoredSet).Where(value => value.EndsWith('*')).Distinct().ToList();
 
         var pending = new Stack<string>();
         pending.Push(projectFolder);
         while (pending.Count > 0)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var currentDirectory = pending.Pop();
             try
             {
@@ -491,6 +741,9 @@ public partial class MainWindow
                 {
                     if (TryMatchIgnoredFolderRule(projectFolder, childDirectory, ignoredFolderSet, out _))
                     {
+                        // One row for the whole folder: it can hold thousands of files.
+                        result.IgnoredFolderCount++;
+                        result.Ignored.Add($"{Path.GetRelativePath(projectFolder, childDirectory)}\\ (whole folder)");
                         continue;
                     }
 
@@ -514,6 +767,7 @@ public partial class MainWindow
 
             foreach (var filePath in files)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var relativePath = filePath;
                 try
                 {
@@ -524,20 +778,29 @@ public partial class MainWindow
                     // Keep absolute path if relative path fails.
                 }
 
-                if (string.Equals(Path.GetFileName(filePath), ".gitignore", StringComparison.OrdinalIgnoreCase))
+                if (ProjectLineCounterSkippedFileNames.Contains(Path.GetFileName(filePath)))
                 {
+                    result.IgnoredFileCount++;
+                    result.Ignored.Add(relativePath);
                     continue;
                 }
 
                 string fileType;
+                var fileName = Path.GetFileName(filePath);
+                var namePattern = namePatterns.FirstOrDefault(pattern =>
+                    fileName.StartsWith(pattern[..^1], StringComparison.OrdinalIgnoreCase));
                 var normalizedFileType = NormalizeProjectLineCounterFileType(Path.GetExtension(filePath));
-                if (normalizedFileType == null)
+                if (namePattern != null)
+                    fileType = namePattern;
+                else if (normalizedFileType == null)
                     fileType = "(no extension)";
                 else
                     fileType = normalizedFileType;
 
                 if (ignoredSet.Contains(fileType))
                 {
+                    result.IgnoredFileCount++;
+                    result.Ignored.Add(relativePath);
                     continue;
                 }
 
@@ -569,6 +832,7 @@ public partial class MainWindow
         }
 
         result.NotCountedFiles.Sort(StringComparer.OrdinalIgnoreCase);
+        result.Ignored.Sort(StringComparer.OrdinalIgnoreCase);
         return result;
     }
 
@@ -578,11 +842,20 @@ public partial class MainWindow
         var workingIgnoredAdded = NormalizeProjectLineCounterFileTypes(_projectLineCounterIgnoredFilesAdded);
         var workingIgnoredRemoved = NormalizeProjectLineCounterFileTypes(_projectLineCounterIgnoredFilesRemoved);
         var workingIgnoredFileTypes = ComputeEffectiveIgnoredFileTypes(workingIgnoredAdded, workingIgnoredRemoved);
+        var workingCountedAdded = NormalizeProjectLineCounterFileTypes(_projectLineCounterAlwaysCountedAdded);
+        var workingCountedRemoved = NormalizeProjectLineCounterFileTypes(_projectLineCounterAlwaysCountedRemoved);
         var workingProjects = NormalizeProjectLineCounterProjects(
             _projectLineCounterProjects,
             workingTypes,
             workingIgnoredFileTypes);
         var projectResultsByKey = new Dictionary<string, ProjectLineCounterResult>(StringComparer.OrdinalIgnoreCase);
+        // The count that is running, if any. Only one runs at a time; starting another cancels it.
+        CancellationTokenSource? activeCount = null;
+        string? activeCountKey = null;
+        // The folder each project's type was last detected from, so it is only looked through once.
+        var typeDetectedFrom = new Dictionary<ProjectLineCounterProject, string>();
+        ProjectLineCounterProject? detectingBeforeCount = null;
+        var dialogClosed = new CancellationTokenSource();
         var selectedProjectIndex = -1;
         var selectedIncludeOverrideIndex = -1;
         var selectedExcludeOverrideIndex = -1;
@@ -666,7 +939,14 @@ public partial class MainWindow
         var txtProjectName = new TextBox { Margin = new Thickness(0, 0, 0, 8) };
         var txtProjectFolder = new TextBox { Margin = new Thickness(0, 0, 8, 8) };
         var btnBrowseFolder = new Button { Content = "Browse...", Width = 95, Margin = new Thickness(0, 0, 0, 8) };
-        var cmbProjectType = new ComboBox { Margin = new Thickness(0, 0, 0, 8) };
+        var cmbProjectType = new ComboBox { Margin = new Thickness(0, 0, 8, 8) };
+        var btnDetectType = new Button
+        {
+            Content = "Detect",
+            Width = 95,
+            Margin = new Thickness(0, 0, 0, 8),
+            ToolTip = "Find the project type from the files in the folder. This happens by itself until you choose a type."
+        };
         var btnCountSelectedProject = new Button
         {
             Content = "Count Selected Project",
@@ -708,8 +988,10 @@ public partial class MainWindow
 
         Grid.SetRow(cmbProjectType, 2);
         Grid.SetColumn(cmbProjectType, 1);
-        Grid.SetColumnSpan(cmbProjectType, 2);
         projectForm.Children.Add(cmbProjectType);
+        Grid.SetRow(btnDetectType, 2);
+        Grid.SetColumn(btnDetectType, 2);
+        projectForm.Children.Add(btnDetectType);
 
         Grid.SetRow(btnCountSelectedProject, 3);
         Grid.SetColumn(btnCountSelectedProject, 1);
@@ -891,20 +1173,36 @@ public partial class MainWindow
         Grid.SetRow(resultsTotalsBorder, 2);
         resultsRoot.Children.Add(resultsTotalsBorder);
 
-        var unknownPanel = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-        var unknownHeader = new TextBlock
+        var skippedGrid = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+        skippedGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        skippedGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+        skippedGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        ListBox AddSkippedList(int column, string toolTip, out TextBlock header)
         {
-            Text = "Files not counted or ignored:",
-            FontWeight = FontWeights.SemiBold
-        };
-        DockPanel.SetDock(unknownHeader, Dock.Top);
-        unknownPanel.Children.Add(unknownHeader);
-        var unknownList = new ListBox { Height = 160, Margin = new Thickness(0, 4, 0, 0) };
+            var panel = new DockPanel();
+            header = new TextBlock { FontWeight = FontWeights.SemiBold, ToolTip = toolTip };
+            DockPanel.SetDock(header, Dock.Top);
+            panel.Children.Add(header);
+            var list = new ListBox { Height = 160, Margin = new Thickness(0, 4, 0, 0) };
+            panel.Children.Add(list);
+            Grid.SetColumn(panel, column);
+            skippedGrid.Children.Add(panel);
+            return list;
+        }
+
+        var unknownList = AddSkippedList(
+            0,
+            "Files with a type that is not in the project type. Right-click a file to count or ignore its type.",
+            out var unknownHeader);
         unknownList.ContextMenu = new ContextMenu();
         unknownList.PreviewMouseRightButtonDown += (_, e) => SelectListBoxItemUnderMouse(unknownList, e);
-        unknownPanel.Children.Add(unknownList);
-        Grid.SetRow(unknownPanel, 3);
-        resultsRoot.Children.Add(unknownPanel);
+        var ignoredList = AddSkippedList(
+            2,
+            "Files and folders skipped by Ignore Files in Settings, by the project type or by this project's excluded file types.",
+            out var ignoredHeader);
+        Grid.SetRow(skippedGrid, 3);
+        resultsRoot.Children.Add(skippedGrid);
 
         rightTabs.Items.Add(new TabItem
         {
@@ -951,7 +1249,8 @@ public partial class MainWindow
 
         List<string> EffectiveIncludeFileTypes(ProjectLineCounterProject project)
         {
-            var baseIncludes = NormalizeProjectLineCounterFileTypes(FindType(project.TypeName)?.FileTypes);
+            var baseIncludes = NormalizeProjectLineCounterFileTypes((FindType(project.TypeName)?.FileTypes ?? [])
+                .Concat(ComputeEffectiveAlwaysCountedFileTypes(workingCountedAdded, workingCountedRemoved)));
             var extras = NormalizeProjectLineCounterFileTypes(project.IncludedFileTypeOverrides);
             if (extras.Count == 0)
                 return baseIncludes;
@@ -1014,6 +1313,7 @@ public partial class MainWindow
                 txtProjectFolder.IsEnabled = false;
                 btnBrowseFolder.IsEnabled = false;
                 cmbProjectType.IsEnabled = false;
+                btnDetectType.IsEnabled = false;
                 btnCountSelectedProject.IsEnabled = false;
                 btnRemoveProject.IsEnabled = false;
                 txtAddIncludeOverride.IsEnabled = false;
@@ -1037,6 +1337,7 @@ public partial class MainWindow
             btnBrowseFolder.IsEnabled = true;
             btnSettings.IsEnabled = true;
             cmbProjectType.IsEnabled = workingTypes.Count > 0;
+            btnDetectType.IsEnabled = workingTypes.Count > 0;
             btnCountSelectedProject.IsEnabled = true;
             btnRemoveProject.IsEnabled = true;
             txtAddIncludeOverride.IsEnabled = true;
@@ -1055,7 +1356,7 @@ public partial class MainWindow
 
         void NormalizeProjectTypeAssignments()
         {
-            var fallbackTypeName = workingTypes.FirstOrDefault()?.Name ?? string.Empty;
+            var fallbackTypeName = DefaultProjectLineCounterTypeName(workingTypes);
             var validTypeNames = new HashSet<string>(workingTypes.Select(type => type.Name), StringComparer.OrdinalIgnoreCase);
             foreach (var project in workingProjects)
             {
@@ -1089,6 +1390,9 @@ public partial class MainWindow
         {
             resultsList.Items.Clear();
             unknownList.Items.Clear();
+            ignoredList.Items.Clear();
+            unknownHeader.Text = "Not counted";
+            ignoredHeader.Text = "Ignored";
             resultsTotalsBorder.Visibility = Visibility.Collapsed;
 
             if (selectedProjectIndex < 0 || selectedProjectIndex >= workingProjects.Count)
@@ -1098,10 +1402,18 @@ public partial class MainWindow
             }
 
             var selectedProject = workingProjects[selectedProjectIndex];
+            if (selectedProject == detectingBeforeCount)
+            {
+                txtSummary.Text = $"Project: {selectedProject.Name} | Detecting project type...";
+                return;
+            }
+
             var resultKey = BuildProjectResultKey(selectedProject);
             if (!projectResultsByKey.TryGetValue(resultKey, out var result))
             {
-                txtSummary.Text = $"Project: {selectedProject.Name} | No result yet. Click 'Count Selected Project'.";
+                txtSummary.Text = activeCountKey == resultKey
+                    ? $"Project: {selectedProject.Name} | Counting..."
+                    : $"Project: {selectedProject.Name} | No result yet. Click 'Count Selected Project'.";
                 return;
             }
 
@@ -1109,8 +1421,12 @@ public partial class MainWindow
                 resultsList.Items.Add(row);
             foreach (var filePath in result.NotCountedFiles)
                 unknownList.Items.Add(filePath);
+            foreach (var path in result.Ignored)
+                ignoredList.Items.Add(path);
+            unknownHeader.Text = $"Not counted: {result.NotCountedFileCount} files";
+            ignoredHeader.Text = $"Ignored: {result.IgnoredFileCount} files and {result.IgnoredFolderCount} folders";
             txtSummary.Text =
-                $"Project: {selectedProject.Name} | Counted files: {result.CountedFiles} | Counted lines: {result.CountedLines} | Not counted or ignored files: {result.NotCountedFileCount}";
+                $"Project: {selectedProject.Name} | Counted files: {result.CountedFiles} | Counted lines: {result.CountedLines} | Not counted: {result.NotCountedFileCount} | Ignored: {result.IgnoredFileCount}";
 
             if (result.Rows.Count > 0)
             {
@@ -1135,8 +1451,9 @@ public partial class MainWindow
             }
 
             var hasProject = selectedProjectIndex >= 0 && selectedProjectIndex < workingProjects.Count;
-            var csharpType = workingTypes.FirstOrDefault(t => string.Equals(t.Name, "C#", StringComparison.OrdinalIgnoreCase));
-            var hasCSharp = csharpType != null;
+            var projectType = hasProject ? FindType(workingProjects[selectedProjectIndex].TypeName) : null;
+            var hasType = projectType != null;
+            var typeName = projectType?.Name ?? "project";
             var hasFileExtension = !string.Equals(bracketLabel, "(no extension)", StringComparison.OrdinalIgnoreCase);
             var normalizedExt = hasFileExtension ? NormalizeProjectLineCounterFileType(bracketLabel) : null;
             if (normalizedExt == null)
@@ -1193,57 +1510,57 @@ public partial class MainWindow
             ctx.Items.Add(new Separator());
 
             AddItem(
-                "Add extension to C# counted file types",
-                hasCSharp
-                    ? "Counts files with this extension when the project type is C#."
-                    : "Add a project type named \"C#\" in Settings first.",
-                hasCSharp && hasFileExtension,
+                $"Add extension to {typeName} counted file types",
+                hasType
+                    ? $"Counts files with this extension when the project type is {typeName}."
+                    : "Choose a project type first.",
+                hasType && hasFileExtension,
                 (_, _) =>
                 {
                     var ext = NormalizeProjectLineCounterFileType(bracketLabel);
-                    if (csharpType == null || ext == null)
+                    if (projectType == null || ext == null)
                         return;
-                    csharpType.FileTypes ??= [];
-                    if (!csharpType.FileTypes.Contains(ext, StringComparer.OrdinalIgnoreCase))
-                        csharpType.FileTypes.Add(ext);
-                    csharpType.FileTypes = NormalizeProjectLineCounterFileTypes(csharpType.FileTypes);
+                    projectType.FileTypes ??= [];
+                    if (!projectType.FileTypes.Contains(ext, StringComparer.OrdinalIgnoreCase))
+                        projectType.FileTypes.Add(ext);
+                    projectType.FileTypes = NormalizeProjectLineCounterFileTypes(projectType.FileTypes);
                     RecountAfterNotCountedMutation();
                 });
 
             AddItem(
-                "Skip this extension for the C# type",
-                hasCSharp
-                    ? "Adds this extension to the C# type's ignored file types (merged with global ignore when counting C# projects)."
-                    : "Add a project type named \"C#\" in Settings first.",
-                hasCSharp && hasFileExtension,
+                $"Skip this extension for the {typeName} type",
+                hasType
+                    ? $"Adds this extension to the {typeName} type's ignored file types (merged with global ignore when counting {typeName} projects)."
+                    : "Choose a project type first.",
+                hasType && hasFileExtension,
                 (_, _) =>
                 {
                     var ext = NormalizeProjectLineCounterFileType(bracketLabel);
-                    if (csharpType == null || ext == null)
+                    if (projectType == null || ext == null)
                         return;
-                    csharpType.IgnoredFileTypes ??= [];
-                    if (!csharpType.IgnoredFileTypes.Contains(ext, StringComparer.OrdinalIgnoreCase))
-                        csharpType.IgnoredFileTypes.Add(ext);
-                    csharpType.IgnoredFileTypes = NormalizeProjectLineCounterFileTypes(csharpType.IgnoredFileTypes);
+                    projectType.IgnoredFileTypes ??= [];
+                    if (!projectType.IgnoredFileTypes.Contains(ext, StringComparer.OrdinalIgnoreCase))
+                        projectType.IgnoredFileTypes.Add(ext);
+                    projectType.IgnoredFileTypes = NormalizeProjectLineCounterFileTypes(projectType.IgnoredFileTypes);
                     RecountAfterNotCountedMutation();
                 });
 
             AddItem(
-                "Ignore this file's folder for the C# type",
-                hasCSharp && folderRule != null
-                    ? $"Adds \"{folderRule}\" to the C# type's ignored folders."
-                    : hasCSharp
+                $"Ignore this file's folder for the {typeName} type",
+                hasType && folderRule != null
+                    ? $"Adds \"{folderRule}\" to the {typeName} type's ignored folders."
+                    : hasType
                         ? "This file is at the project root, so there is no subfolder to ignore."
-                        : "Add a project type named \"C#\" in Settings first.",
-                hasCSharp && folderRule != null,
+                        : "Choose a project type first.",
+                hasType && folderRule != null,
                 (_, _) =>
                 {
-                    if (csharpType == null || folderRule == null)
+                    if (projectType == null || folderRule == null)
                         return;
-                    csharpType.IgnoredFolders ??= [];
-                    if (!csharpType.IgnoredFolders.Contains(folderRule, StringComparer.OrdinalIgnoreCase))
-                        csharpType.IgnoredFolders.Add(folderRule);
-                    csharpType.IgnoredFolders = NormalizeProjectLineCounterIgnoredFolders(csharpType.IgnoredFolders);
+                    projectType.IgnoredFolders ??= [];
+                    if (!projectType.IgnoredFolders.Contains(folderRule, StringComparer.OrdinalIgnoreCase))
+                        projectType.IgnoredFolders.Add(folderRule);
+                    projectType.IgnoredFolders = NormalizeProjectLineCounterIgnoredFolders(projectType.IgnoredFolders);
                     RecountAfterNotCountedMutation();
                 });
 
@@ -1269,6 +1586,128 @@ public partial class MainWindow
                 });
         }
 
+        bool NeedsTypeDetection(ProjectLineCounterProject project)
+            => project.AutoDetectType != false
+                && project.FolderPath.Length > 0
+                && !(typeDetectedFrom.TryGetValue(project, out var folder) && folder == project.FolderPath);
+
+        void ApplyDetectedType(ProjectLineCounterProject project, string detected)
+        {
+            // The specific types can have been removed in Settings.
+            var type = FindType(detected) ?? detected switch
+            {
+                WpfTypeName => FindType(CSharpTypeName),
+                NextJsTypeName => FindType(WebTypeName),
+                _ => null
+            };
+            if (type == null)
+                return;
+
+            var isSameType = string.Equals(project.TypeName, type.Name, StringComparison.OrdinalIgnoreCase);
+            if (project.AutoDetectType == null)
+            {
+                // Saved before types were detected: only move it to the more specific version of its type.
+                project.AutoDetectType = isSameType
+                    || (project.TypeName == CSharpTypeName && type.Name == WpfTypeName)
+                    || (project.TypeName == WebTypeName && type.Name == NextJsTypeName);
+            }
+
+            if (isSameType || project.AutoDetectType == false)
+                return;
+
+            project.TypeName = type.Name;
+            RefreshProjectsList();
+            if (workingProjects.IndexOf(project) != selectedProjectIndex)
+                return;
+
+            // Leaves the text boxes alone, since the user may be typing in them.
+            StripRedundantIncludeExcludeExtras(project);
+            cmbProjectType.SelectedItem = project.TypeName;
+            RefreshIncludeOverrides();
+            RefreshExcludeOverrides();
+            RenderResultForSelectedProject();
+        }
+
+        // Returns false when the project changed in the meantime, so the outcome no longer applies.
+        async Task<bool> DetectTypeAsync(ProjectLineCounterProject project, int delayMs = 0)
+        {
+            var folder = project.FolderPath;
+            bool StillApplies() => !dialogClosed.IsCancellationRequested
+                && workingProjects.Contains(project)
+                && project.FolderPath == folder
+                && project.AutoDetectType != false;
+
+            if (delayMs > 0)
+                await Task.Delay(delayMs);
+            if (!StillApplies())
+                return false;
+
+            string? detected;
+            try
+            {
+                detected = await Task.Run(() => DetectProjectLineCounterType(folder, dialogClosed.Token), dialogClosed.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return false;
+            }
+
+            if (!StillApplies())
+                return false;
+            typeDetectedFrom[project] = folder;
+            if (detected != null)
+                ApplyDetectedType(project, detected);
+            return true;
+        }
+
+        async Task DetectTypeThenCountAsync(ProjectLineCounterProject project)
+        {
+            detectingBeforeCount = project;
+            RenderResultForSelectedProject();
+            var applies = await DetectTypeAsync(project);
+            if (detectingBeforeCount == project)
+                detectingBeforeCount = null;
+            if (dialogClosed.IsCancellationRequested)
+                return;
+
+            if (applies && workingProjects.IndexOf(project) == selectedProjectIndex)
+                ApplyCountForSelectedProject();
+            else
+                RenderResultForSelectedProject();
+        }
+
+        async Task DetectTypeOnRequestAsync()
+        {
+            if (selectedProjectIndex < 0 || selectedProjectIndex >= workingProjects.Count)
+                return;
+            var project = workingProjects[selectedProjectIndex];
+            if (project.FolderPath.Length == 0)
+            {
+                MessageBox.Show(dlg, "Choose a folder for the project first.", "Project Line Counter", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            project.AutoDetectType = true;
+            var folder = project.FolderPath;
+            string? detected = null;
+            try
+            {
+                detected = await Task.Run(() => DetectProjectLineCounterType(folder, dialogClosed.Token), dialogClosed.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            if (!workingProjects.Contains(project) || project.FolderPath != folder || project.AutoDetectType != true)
+                return;
+            typeDetectedFrom[project] = folder;
+            if (detected != null)
+                ApplyDetectedType(project, detected);
+            else
+                MessageBox.Show(dlg, "No known project type was found in the folder.", "Project Line Counter", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
         bool ApplyCountForSelectedProject()
         {
             if (selectedProjectIndex < 0 || selectedProjectIndex >= workingProjects.Count)
@@ -1292,30 +1731,86 @@ public partial class MainWindow
                 return false;
             }
 
-            if (!Directory.Exists(fullFolderPath))
-            {
-                MessageBox.Show(dlg, "The selected folder does not exist.", "Project Line Counter", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return false;
-            }
-
             selectedProject.FolderPath = fullFolderPath;
             RefreshProjectsList();
             projectList.SelectedIndex = selectedProjectIndex;
+
+            if (NeedsTypeDetection(selectedProject))
+            {
+                _ = DetectTypeThenCountAsync(selectedProject);
+                rightTabs.SelectedIndex = 1;
+                return true;
+            }
 
             var selectedType = FindType(selectedProject.TypeName);
             var typeIgnoredFolders = NormalizeProjectLineCounterIgnoredFolders(selectedType?.IgnoredFolders);
             var includes = EffectiveIncludeFileTypes(selectedProject);
             var excludes = EffectiveExcludeFileTypes(selectedProject);
-            var result = CountProjectLines(fullFolderPath, includes, excludes, typeIgnoredFolders);
             var resultKey = BuildProjectResultKey(selectedProject);
-            projectResultsByKey[resultKey] = result;
-            RenderResultForSelectedProject();
+            projectResultsByKey.Remove(resultKey);
+            _ = CountInBackgroundAsync(fullFolderPath, includes, excludes, typeIgnoredFolders, resultKey);
             rightTabs.SelectedIndex = 1;
             return true;
         }
 
+        void CancelActiveCount()
+        {
+            activeCount?.Cancel();
+            activeCount = null;
+            activeCountKey = null;
+        }
+
+        async Task CountInBackgroundAsync(
+            string folder,
+            List<string> includes,
+            List<string> excludes,
+            List<string> ignoredFolders,
+            string resultKey)
+        {
+            CancelActiveCount();
+            var cancellation = new CancellationTokenSource();
+            activeCount = cancellation;
+            activeCountKey = resultKey;
+            RenderResultForSelectedProject();
+
+            ProjectLineCounterResult? result = null;
+            string? error = null;
+            try
+            {
+                // Checking the folder can also take a while, for example when WSL has to start.
+                result = await Task.Run(
+                    () => Directory.Exists(folder)
+                        ? CountProjectLines(folder, includes, excludes, ignoredFolders, cancellation.Token)
+                        : null,
+                    cancellation.Token);
+                if (result == null)
+                    error = "The selected folder does not exist.";
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                error = $"Could not count the project: {ex.Message}";
+            }
+
+            // Cancelled or replaced just as it finished.
+            if (activeCount != cancellation)
+                return;
+
+            activeCount = null;
+            activeCountKey = null;
+            if (result != null)
+                projectResultsByKey[resultKey] = result;
+            RenderResultForSelectedProject();
+            if (error != null)
+                MessageBox.Show(dlg, error, "Project Line Counter", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
         void RecountAfterNotCountedMutation()
         {
+            CancelActiveCount();
             projectResultsByKey.Clear();
             RefreshProjectEditor();
             if (!ApplyCountForSelectedProject())
@@ -1329,6 +1824,8 @@ public partial class MainWindow
             var settingsAdded = NormalizeProjectLineCounterFileTypes(workingIgnoredAdded);
             var settingsRemoved = NormalizeProjectLineCounterFileTypes(workingIgnoredRemoved);
             var settingsIgnored = ComputeEffectiveIgnoredFileTypes(settingsAdded, settingsRemoved);
+            var settingsCountedAdded = NormalizeProjectLineCounterFileTypes(workingCountedAdded);
+            var settingsCountedRemoved = NormalizeProjectLineCounterFileTypes(workingCountedRemoved);
             var settingsSelectedTypeIndex = -1;
             var settingsSelectedTypeFileTypeIndex = -1;
             var settingsSelectedTypeIgnoredFolderIndex = -1;
@@ -1513,6 +2010,28 @@ public partial class MainWindow
             ignoreFilesRoot.Children.Add(listIgnoredFileTypes);
             settingsTabs.Items.Add(new TabItem { Header = "Ignore Files", Content = ignoreFilesRoot });
 
+            var countFilesRoot = new DockPanel { Margin = new Thickness(10) };
+            var countFilesHeader = new TextBlock
+            {
+                Text = "File types counted in every project, whatever its type",
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 8)
+            };
+            DockPanel.SetDock(countFilesHeader, Dock.Top);
+            countFilesRoot.Children.Add(countFilesHeader);
+            var countedButtons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+            var txtAddCountedFileType = new TextBox { Width = 120, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Use format .sh or sh. End with * to match the start of the file name, for example .env*" };
+            var btnAddCountedFileType = new Button { Content = "Add", Width = 70, Margin = new Thickness(0, 0, 6, 0) };
+            var btnRemoveCountedFileType = new Button { Content = "Remove", Width = 80 };
+            countedButtons.Children.Add(txtAddCountedFileType);
+            countedButtons.Children.Add(btnAddCountedFileType);
+            countedButtons.Children.Add(btnRemoveCountedFileType);
+            DockPanel.SetDock(countedButtons, Dock.Top);
+            countFilesRoot.Children.Add(countedButtons);
+            var listCountedFileTypes = new ListBox();
+            countFilesRoot.Children.Add(listCountedFileTypes);
+            settingsTabs.Items.Add(new TabItem { Header = "Always Count", Content = countFilesRoot });
+
             void RefreshSettingsTypes()
             {
                 isTypeSelectionUpdating = true;
@@ -1569,8 +2088,16 @@ public partial class MainWindow
                     listTypeIgnoredFolders.Items.Add(folder);
             }
 
+            void RefreshSettingsCounted()
+            {
+                listCountedFileTypes.Items.Clear();
+                foreach (var fileType in ComputeEffectiveAlwaysCountedFileTypes(settingsCountedAdded, settingsCountedRemoved))
+                    listCountedFileTypes.Items.Add(fileType);
+            }
+
             void RefreshSettingsIgnored()
             {
+                settingsIgnored = ComputeEffectiveIgnoredFileTypes(settingsAdded, settingsRemoved);
                 listIgnoredFileTypes.Items.Clear();
                 foreach (var fileType in settingsIgnored)
                     listIgnoredFileTypes.Items.Add(fileType);
@@ -1756,13 +2283,10 @@ public partial class MainWindow
                     MessageBox.Show(settingsDlg, "Enter a valid file type, for example .dll.", "Project Line Counter", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
-                // Adding undoes any prior removal; only non-default entries go into the Added list.
-                settingsRemoved.RemoveAll(value => string.Equals(value, normalized, StringComparison.OrdinalIgnoreCase));
-                var isDefault = DefaultProjectLineCounterIgnoredFileTypes
-                    .Contains(normalized, StringComparer.OrdinalIgnoreCase);
-                if (!isDefault && !settingsAdded.Contains(normalized, StringComparer.OrdinalIgnoreCase))
-                    settingsAdded.Add(normalized);
-                settingsIgnored = ComputeEffectiveIgnoredFileTypes(settingsAdded, settingsRemoved);
+                // A file type is either always ignored or always counted, not both.
+                AddGlobalFileType(normalized, DefaultProjectLineCounterIgnoredFileTypes, settingsAdded, settingsRemoved);
+                RemoveGlobalFileType(normalized, DefaultProjectLineCounterAlwaysCountedFileTypes, settingsCountedAdded, settingsCountedRemoved);
+                RefreshSettingsCounted();
                 txtAddIgnoredFileType.Text = string.Empty;
                 RefreshSettingsIgnored();
             };
@@ -1774,21 +2298,31 @@ public partial class MainWindow
                 var selected = listIgnoredFileTypes.Items[settingsSelectedIgnoredFileTypeIndex]?.ToString();
                 if (string.IsNullOrWhiteSpace(selected))
                     return;
-                // Defaults go onto the Removed list (they reappear if the shipped JSON is rolled back);
-                // user-added entries are dropped from the Added list outright.
-                var isDefault = DefaultProjectLineCounterIgnoredFileTypes
-                    .Contains(selected, StringComparer.OrdinalIgnoreCase);
-                if (isDefault)
-                {
-                    if (!settingsRemoved.Contains(selected, StringComparer.OrdinalIgnoreCase))
-                        settingsRemoved.Add(selected);
-                }
-                else
-                {
-                    settingsAdded.RemoveAll(value => string.Equals(value, selected, StringComparison.OrdinalIgnoreCase));
-                }
-                settingsIgnored = ComputeEffectiveIgnoredFileTypes(settingsAdded, settingsRemoved);
+                RemoveGlobalFileType(selected, DefaultProjectLineCounterIgnoredFileTypes, settingsAdded, settingsRemoved);
                 RefreshSettingsIgnored();
+            };
+
+            btnAddCountedFileType.Click += (_, _) =>
+            {
+                var normalized = NormalizeProjectLineCounterFileType(txtAddCountedFileType.Text);
+                if (normalized == null)
+                {
+                    MessageBox.Show(settingsDlg, "Enter a valid file type, for example .sh.", "Project Line Counter", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                AddGlobalFileType(normalized, DefaultProjectLineCounterAlwaysCountedFileTypes, settingsCountedAdded, settingsCountedRemoved);
+                RemoveGlobalFileType(normalized, DefaultProjectLineCounterIgnoredFileTypes, settingsAdded, settingsRemoved);
+                txtAddCountedFileType.Text = string.Empty;
+                RefreshSettingsCounted();
+                RefreshSettingsIgnored();
+            };
+
+            btnRemoveCountedFileType.Click += (_, _) =>
+            {
+                if (listCountedFileTypes.SelectedItem is not string selected)
+                    return;
+                RemoveGlobalFileType(selected, DefaultProjectLineCounterAlwaysCountedFileTypes, settingsCountedAdded, settingsCountedRemoved);
+                RefreshSettingsCounted();
             };
 
             btnSettingsOk.Click += (_, _) =>
@@ -1803,6 +2337,8 @@ public partial class MainWindow
                 workingTypes = normalizedTypes;
                 workingIgnoredAdded = NormalizeProjectLineCounterFileTypes(settingsAdded);
                 workingIgnoredRemoved = NormalizeProjectLineCounterFileTypes(settingsRemoved);
+                workingCountedAdded = NormalizeProjectLineCounterFileTypes(settingsCountedAdded);
+                workingCountedRemoved = NormalizeProjectLineCounterFileTypes(settingsCountedRemoved);
                 workingIgnoredFileTypes = ComputeEffectiveIgnoredFileTypes(workingIgnoredAdded, workingIgnoredRemoved);
                 NormalizeProjectTypeAssignments();
                 workingProjects = NormalizeProjectLineCounterProjects(
@@ -1812,6 +2348,7 @@ public partial class MainWindow
                 RefreshProjectTypeSelector();
                 RefreshProjectsList();
                 RefreshProjectEditor();
+                CancelActiveCount();
                 projectResultsByKey.Clear();
                 RenderResultForSelectedProject();
                 settingsDlg.DialogResult = true;
@@ -1822,6 +2359,7 @@ public partial class MainWindow
                 RefreshSettingsTypes();
                 RefreshSettingsTypeDetails();
                 RefreshSettingsIgnored();
+                RefreshSettingsCounted();
             };
 
             settingsDlg.ShowDialog();
@@ -1829,14 +2367,15 @@ public partial class MainWindow
 
         btnAddProject.Click += (_, _) =>
         {
-            var typeName = workingTypes.FirstOrDefault()?.Name ?? string.Empty;
+            var typeName = DefaultProjectLineCounterTypeName(workingTypes);
             workingProjects.Add(new ProjectLineCounterProject
             {
                 Name = "New project",
                 FolderPath = string.Empty,
                 TypeName = typeName,
                 IncludedFileTypeOverrides = [],
-                ExcludedFileTypeOverrides = []
+                ExcludedFileTypeOverrides = [],
+                AutoDetectType = true
             });
             selectedProjectIndex = workingProjects.Count - 1;
             RefreshProjectsList();
@@ -1888,7 +2427,14 @@ public partial class MainWindow
         {
             if (selectedProjectIndex < 0 || selectedProjectIndex >= workingProjects.Count)
                 return;
-            workingProjects[selectedProjectIndex].FolderPath = txtProjectFolder.Text ?? string.Empty;
+            var project = workingProjects[selectedProjectIndex];
+            var folderPath = txtProjectFolder.Text ?? string.Empty;
+            if (project.FolderPath == folderPath)
+                return;
+            project.FolderPath = folderPath;
+            // Waits a little, so it does not look through a folder for every letter typed.
+            if (NeedsTypeDetection(project))
+                _ = DetectTypeAsync(project, delayMs: 400);
             RefreshProjectsList();
             projectList.SelectedIndex = selectedProjectIndex;
             RenderResultForSelectedProject();
@@ -1900,15 +2446,20 @@ public partial class MainWindow
                 return;
             if (selectedProjectIndex < 0 || selectedProjectIndex >= workingProjects.Count)
                 return;
-            if (cmbProjectType.SelectedItem is string selectedTypeName)
+            // Also raised when the code shows the project's own type, which is not a choice by the user.
+            if (cmbProjectType.SelectedItem is string selectedTypeName
+                && workingProjects[selectedProjectIndex].TypeName != selectedTypeName)
             {
                 workingProjects[selectedProjectIndex].TypeName = selectedTypeName;
+                workingProjects[selectedProjectIndex].AutoDetectType = false;
                 RefreshProjectsList();
                 projectList.SelectedIndex = selectedProjectIndex;
                 RefreshProjectEditor();
                 RenderResultForSelectedProject();
             }
         };
+
+        btnDetectType.Click += (_, _) => _ = DetectTypeOnRequestAsync();
 
         btnBrowseFolder.Click += (_, _) =>
         {
@@ -2059,8 +2610,16 @@ public partial class MainWindow
             _projectLineCounterProjects = normalizedProjects;
             _projectLineCounterIgnoredFilesAdded = normalizedAdded;
             _projectLineCounterIgnoredFilesRemoved = normalizedRemoved;
+            _projectLineCounterAlwaysCountedAdded = NormalizeProjectLineCounterFileTypes(workingCountedAdded);
+            _projectLineCounterAlwaysCountedRemoved = NormalizeProjectLineCounterFileTypes(workingCountedRemoved);
             SaveWindowSettings();
             dlg.DialogResult = true;
+        };
+
+        dlg.Closed += (_, _) =>
+        {
+            dialogClosed.Cancel();
+            CancelActiveCount();
         };
 
         dlg.Loaded += (_, _) =>
@@ -2070,6 +2629,9 @@ public partial class MainWindow
             RefreshProjectsList();
             RefreshProjectEditor();
             RenderResultForSelectedProject();
+
+            foreach (var project in workingProjects.Where(p => p.AutoDetectType == null && NeedsTypeDetection(p)).ToList())
+                _ = DetectTypeAsync(project);
 
             if (workingProjects.Count == 0)
                 btnAddProject.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

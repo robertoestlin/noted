@@ -196,6 +196,9 @@ public sealed class ProjectLineCounterProject
     public List<string>? IncludedFileTypeOverrides { get; set; }
     /// <summary>Project-only extensions to skip in addition to global Ignore Files and the project type's ignored file types.</summary>
     public List<string>? ExcludedFileTypeOverrides { get; set; }
+    /// <summary>True: the type follows what is found in the folder. False: the user chose the type.
+    /// Null: saved before types were detected.</summary>
+    public bool? AutoDetectType { get; set; }
 }
 
 public sealed class ProjectLineCounterType
@@ -216,6 +219,9 @@ public sealed class ProjectLineCounterPluginState
 {
     public List<ProjectLineCounterProject>? ProjectLineCounterProjects { get; set; }
     public List<ProjectLineCounterType>? ProjectLineCounterTypes { get; set; }
+    /// <summary>Which built-in types have been added to <see cref="ProjectLineCounterTypes"/>, so that
+    /// a built-in type the user removes later stays removed.</summary>
+    public int? ProjectLineCounterTypesVersion { get; set; }
     public List<string>? ProjectLineCounterIgnoredFileTypes { get; set; }
 }
 
@@ -230,6 +236,12 @@ public sealed class ProjectLineCounterIgnoredFilesState
 
     /// <summary>Built-in default extensions the user has explicitly removed.</summary>
     public List<string> Removed { get; set; } = new();
+
+    /// <summary>User-added extensions that are counted in every project, on top of the built-in ones.</summary>
+    public List<string>? AlwaysCountedAdded { get; set; }
+
+    /// <summary>Built-in always counted extensions the user has removed.</summary>
+    public List<string>? AlwaysCountedRemoved { get; set; }
 }
 
 /// <summary>Task panel / task areas configuration in <c>plugin-task-panel.json</c>.</summary>

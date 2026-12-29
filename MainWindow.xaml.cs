@@ -94,6 +94,8 @@ public partial class MainWindow : Window
     private List<string> _projectLineCounterIgnoredFilesAdded = [];
     /// <summary>Shipped ignore-list entries the user has explicitly removed.</summary>
     private List<string> _projectLineCounterIgnoredFilesRemoved = [];
+    private List<string> _projectLineCounterAlwaysCountedAdded = [];
+    private List<string> _projectLineCounterAlwaysCountedRemoved = [];
     private readonly HashSet<string> _triggeredPluginAlarmKeysForMinute = new(StringComparer.OrdinalIgnoreCase);
     private string _triggeredPluginAlarmMinuteKey = string.Empty;
     private double? _alarmPopupLeft;

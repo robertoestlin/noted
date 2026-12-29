@@ -221,6 +221,7 @@ public partial class MainWindow
         {
             ProjectLineCounterProjects = BuildProjectLineCounterProjectsSnapshot(),
             ProjectLineCounterTypes = BuildProjectLineCounterTypesSnapshot(),
+            ProjectLineCounterTypesVersion = CurrentProjectLineCounterTypesVersion,
             // Always written as null — the ignored-files list now lives in
             // plugin-project-line-counter-ignored-files.json.
             ProjectLineCounterIgnoredFileTypes = null
@@ -234,7 +235,9 @@ public partial class MainWindow
         var payload = new ProjectLineCounterIgnoredFilesState
         {
             Added = BuildProjectLineCounterIgnoredFilesAddedSnapshot(),
-            Removed = BuildProjectLineCounterIgnoredFilesRemovedSnapshot()
+            Removed = BuildProjectLineCounterIgnoredFilesRemovedSnapshot(),
+            AlwaysCountedAdded = NormalizeProjectLineCounterFileTypes(_projectLineCounterAlwaysCountedAdded),
+            AlwaysCountedRemoved = NormalizeProjectLineCounterFileTypes(_projectLineCounterAlwaysCountedRemoved)
         };
         _windowSettingsStore.Save(path, payload, options);
     }
@@ -363,7 +366,9 @@ public partial class MainWindow
         {
             ApplyProjectLineCounterSettings(
                 sourceState.ProjectLineCounterProjects,
-                sourceState.ProjectLineCounterTypes);
+                UpgradeProjectLineCounterTypes(
+                    sourceState.ProjectLineCounterTypes,
+                    sourceState.ProjectLineCounterTypesVersion));
 
             LoadProjectLineCounterIgnoredFilesState(
                 sourceState.ProjectLineCounterIgnoredFileTypes,
@@ -393,6 +398,8 @@ public partial class MainWindow
             if (fromDisk != null)
             {
                 ApplyProjectLineCounterIgnoredFilesSettings(fromDisk.Added, fromDisk.Removed);
+                _projectLineCounterAlwaysCountedAdded = NormalizeProjectLineCounterFileTypes(fromDisk.AlwaysCountedAdded);
+                _projectLineCounterAlwaysCountedRemoved = NormalizeProjectLineCounterFileTypes(fromDisk.AlwaysCountedRemoved);
                 return;
             }
         }
@@ -1180,6 +1187,8 @@ public partial class MainWindow
         _projectLineCounterTypes = [];
         _projectLineCounterIgnoredFilesAdded = [];
         _projectLineCounterIgnoredFilesRemoved = [];
+        _projectLineCounterAlwaysCountedAdded = [];
+        _projectLineCounterAlwaysCountedRemoved = [];
         _searchFilesHistory = [];
         _searchFilesHistoryLimit = DefaultSearchFilesHistoryLimit;
         _mongoSrvLookupHistory = [];
