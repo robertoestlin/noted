@@ -1756,6 +1756,9 @@ public partial class MainWindow
     private void CopyMongoSrvLookupHistoryFileToBackupFolder(string fromFolder, string toFolder)
         => _settingsService.CopyFileIfExists(fromFolder, toFolder, MongoSrvLookupHistoryFileName);
 
+    private void CopyJsonPrettyHistoryFileToBackupFolder(string fromFolder, string toFolder)
+        => _settingsService.CopyFileIfExists(fromFolder, toFolder, JsonPrettyHistory.FileName);
+
     private bool CopyTimeReportsFileToBackupFolder(string fromFolder, string toFolder)
         => _settingsService.CopyFileIfExistsIfNewer(fromFolder, toFolder, TimeReportsFileName);
 
