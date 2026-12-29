@@ -211,20 +211,22 @@ public static class AppTheme
 /// <summary>A color that changes with the theme, for brushes to bind to.</summary>
 internal sealed class ThemeColor : INotifyPropertyChanged
 {
-    private static readonly Dictionary<Color, ThemeColor> All = [];
+    private static readonly Dictionary<(Color Light, Color? Dark), ThemeColor> All = [];
 
     private readonly Color _light;
+    private readonly Color? _dark;
 
-    private ThemeColor(Color light) => _light = light;
+    private ThemeColor(Color light, Color? dark) => (_light, _dark) = (light, dark);
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public Color Color => AppTheme.Adapt(_light);
+    public Color Color => AppTheme.IsDark && _dark is { } dark ? dark : AppTheme.Adapt(_light);
 
-    public static Binding BindingFor(Color light)
+    /// <summary>Without a dark color, the light one is adapted.</summary>
+    public static Binding BindingFor(Color light, Color? dark = null)
     {
-        if (!All.TryGetValue(light, out var color))
-            All[light] = color = new ThemeColor(light);
+        if (!All.TryGetValue((light, dark), out var color))
+            All[(light, dark)] = color = new ThemeColor(light, dark);
         return new Binding(nameof(Color)) { Source = color, Mode = BindingMode.OneWay };
     }
 
@@ -241,7 +243,7 @@ internal sealed class ThemeColor : INotifyPropertyChanged
 /// </summary>
 public static class ThemeBrushes
 {
-    private static readonly Dictionary<Color, SolidColorBrush> Cache = [];
+    private static readonly Dictionary<(Color Light, Color? Dark), SolidColorBrush> Cache = [];
 
     public static SolidColorBrush AliceBlue => For(Colors.AliceBlue);
     public static SolidColorBrush Black => For(Colors.Black);
@@ -266,22 +268,25 @@ public static class ThemeBrushes
 
     public static SolidColorBrush Rgb(byte r, byte g, byte b) => For(Color.FromRgb(r, g, b));
 
-    public static SolidColorBrush For(Color light)
+    /// <summary>Give a dark color only when the adapted light one won't do.</summary>
+    public static SolidColorBrush For(Color light, Color? dark = null)
     {
-        if (Cache.TryGetValue(light, out var brush))
+        if (Cache.TryGetValue((light, dark), out var brush))
             return brush;
 
         brush = new SolidColorBrush();
-        BindingOperations.SetBinding(brush, SolidColorBrush.ColorProperty, ThemeColor.BindingFor(light));
-        return Cache[light] = brush;
+        BindingOperations.SetBinding(brush, SolidColorBrush.ColorProperty, ThemeColor.BindingFor(light, dark));
+        return Cache[(light, dark)] = brush;
     }
 
     public static Pen Pen(Color light, double thickness) => new(For(light), thickness);
 
-    public static GradientStop GradientStop(Color light, double offset)
+    public static GradientStop GradientStop(Color light, double offset) => GradientStop(light, null, offset);
+
+    public static GradientStop GradientStop(Color light, Color? dark, double offset)
     {
         var stop = new GradientStop { Offset = offset };
-        BindingOperations.SetBinding(stop, System.Windows.Media.GradientStop.ColorProperty, ThemeColor.BindingFor(light));
+        BindingOperations.SetBinding(stop, System.Windows.Media.GradientStop.ColorProperty, ThemeColor.BindingFor(light, dark));
         return stop;
     }
 }

@@ -8,6 +8,7 @@
 - Wide images are shown no wider than the line, and can be resized from there.
 - Copy an image to the clipboard by right-clicking it.
 - Dark theme, chosen in Settings > Colors. The drawing windows stay light.
+- The MIDI player follows the theme: light in light mode, and its usual dark look in dark mode.
 - Source Code Pro is included and is the default font (size 15, medium). Your own font settings are kept.
 - Diagrams Improved is the default theme in drawings. A theme you have already used is kept.
 - JSON Pretty keeps the last 50 in a history, and has a button for sample JSON.

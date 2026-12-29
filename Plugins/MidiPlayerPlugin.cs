@@ -516,16 +516,6 @@ public partial class MainWindow
         }
     }
 
-    private static Brush BrushForMidiGroup(string group, int orderIndex, int totalGroups)
-    {
-        if (string.Equals(group, MidiCustomGroupName, StringComparison.Ordinal))
-            return new SolidColorBrush(Color.FromRgb(0x55, 0x6B, 0x84));
-        if (totalGroups <= 0)
-            return new SolidColorBrush(Color.FromRgb(0x42, 0x6E, 0x9E));
-        var hue = 300.0 * orderIndex / Math.Max(1, totalGroups);
-        return new SolidColorBrush(HslToRgb(hue, 0.55, 0.45));
-    }
-
     private static string GetMidiMciPath(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -568,27 +558,26 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Dark chrome for playlist context menus to match MIDI player panels (#121D31 / #2D3F63).
+    /// Look of the playlist context menus, matching the MIDI player panels.
     /// </summary>
     private static ResourceDictionary MidiPlayerContextMenuResources()
     {
         const string xaml =
 """
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <SolidColorBrush x:Key="MidiMenuHoverBrush" Color="#77294A7A"/>
-
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:noted="clr-namespace:Noted;assembly=Noted">
   <Style TargetType="Separator">
-    <Setter Property="Background" Value="#2D3F63"/>
+    <Setter Property="Background" Value="{x:Static noted:MidiPlayerBrushes.ButtonBorder}"/>
     <Setter Property="Margin" Value="10,6"/>
     <Setter Property="Height" Value="1"/>
   </Style>
 
   <Style TargetType="ContextMenu">
-    <Setter Property="Background" Value="#121D31"/>
-    <Setter Property="BorderBrush" Value="#2D3F63"/>
+    <Setter Property="Background" Value="{x:Static noted:MidiPlayerBrushes.Button}"/>
+    <Setter Property="BorderBrush" Value="{x:Static noted:MidiPlayerBrushes.ButtonBorder}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="Foreground" Value="{x:Static noted:MidiPlayerBrushes.Text}"/>
     <Setter Property="FontFamily" Value="Segoe UI, Segoe UI Variable"/>
     <Setter Property="FontSize" Value="14"/>
     <Setter Property="SnapsToDevicePixels" Value="True"/>
@@ -609,7 +598,7 @@ public partial class MainWindow
   </Style>
 
   <Style TargetType="MenuItem">
-    <Setter Property="Foreground" Value="White"/>
+    <Setter Property="Foreground" Value="{x:Static noted:MidiPlayerBrushes.Text}"/>
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Padding" Value="12,9,14,9"/>
     <Setter Property="FontFamily" Value="Segoe UI, Segoe UI Variable"/>
@@ -638,7 +627,7 @@ public partial class MainWindow
                     Visibility="Collapsed"
                     VerticalAlignment="Center"
                     Margin="10,0,4,0"
-                    Fill="White"
+                    Fill="{x:Static noted:MidiPlayerBrushes.Text}"
                     Data="M 0 0 L 4 3.5 L 0 7 Z"/>
               <Popup x:Name="PART_Popup"
                      AllowsTransparency="True"
@@ -649,8 +638,8 @@ public partial class MainWindow
                      IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}"
                      PopupAnimation="Fade"
                      PlacementTarget="{Binding ElementName=templateRoot}">
-                <Border Background="#121D31"
-                        BorderBrush="#2D3F63"
+                <Border Background="{x:Static noted:MidiPlayerBrushes.Button}"
+                        BorderBrush="{x:Static noted:MidiPlayerBrushes.ButtonBorder}"
                         BorderThickness="1"
                         CornerRadius="8"
                         Padding="4">
@@ -661,10 +650,10 @@ public partial class MainWindow
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsHighlighted" Value="True">
-              <Setter TargetName="templateRoot" Property="Background" Value="{StaticResource MidiMenuHoverBrush}"/>
+              <Setter TargetName="templateRoot" Property="Background" Value="{x:Static noted:MidiPlayerBrushes.RowHover}"/>
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter Property="Foreground" Value="#6688AA"/>
+              <Setter Property="Foreground" Value="{x:Static noted:MidiPlayerBrushes.MenuDisabledText}"/>
             </Trigger>
             <Trigger Property="HasItems" Value="True">
               <Setter TargetName="arrow" Property="Visibility" Value="Visible"/>
@@ -793,14 +782,14 @@ public partial class MainWindow
         var itemBordersByIndex = new Dictionary<int, Border>();
         var groupHeadersByName = new Dictionary<string, Border>(StringComparer.Ordinal);
         Border? currentHighlightedItem = null;
-        var rowBaseBrush = new SolidColorBrush(Color.FromArgb(0x22, 0x17, 0x24, 0x3B));
-        var rowHighlightBrush = new SolidColorBrush(Color.FromRgb(0x4F, 0x9C, 0xFF));
-        var rowSelectedFillBrush = new SolidColorBrush(Color.FromArgb(0x2E, 0x4F, 0x9C, 0xFF));
-        var rowHoverBrush = new SolidColorBrush(Color.FromArgb(0x77, 0x29, 0x4A, 0x7A));
-        var preloadDotIdleBrush = new SolidColorBrush(Color.FromRgb(0x4A, 0x57, 0x70));
-        var preloadDotReadyBrush = new SolidColorBrush(Color.FromRgb(0x63, 0xEA, 0xA0));
+        var rowBaseBrush = MidiPlayerBrushes.Row;
+        var rowHighlightBrush = MidiPlayerBrushes.RowPlayingBorder;
+        var rowSelectedFillBrush = MidiPlayerBrushes.RowPlaying;
+        var rowHoverBrush = MidiPlayerBrushes.RowHover;
+        var preloadDotIdleBrush = MidiPlayerBrushes.PreloadIdle;
+        var preloadDotReadyBrush = MidiPlayerBrushes.PreloadReady;
 
-        dlg.Background = new SolidColorBrush(Color.FromRgb(0x09, 0x0F, 0x1A));
+        dlg.Background = MidiPlayerBrushes.Window;
         dlg.Resources.MergedDictionaries.Add(MidiPlayerContextMenuResources());
         var root = new DockPanel { Margin = new Thickness(12) };
 
@@ -813,7 +802,7 @@ public partial class MainWindow
             Text = "MIDI Player",
             FontSize = 22,
             FontWeight = FontWeights.SemiBold,
-            Foreground = Brushes.White,
+            Foreground = MidiPlayerBrushes.Text,
             VerticalAlignment = VerticalAlignment.Center
         };
         var headerDragArea = new Border
@@ -840,7 +829,7 @@ public partial class MainWindow
             Text = PlaylistDisplayName(currentPlaylistId),
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x9F, 0xD4, 0xFF)),
+            Foreground = MidiPlayerBrushes.ViewedPlaylist,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 14, 0),
             MaxWidth = 280,
@@ -856,9 +845,9 @@ public partial class MainWindow
             Height = 32,
             FontSize = 12,
             ToolTip = "Dock (keep playing in background)",
-            Background = new SolidColorBrush(Color.FromRgb(0x12, 0x1D, 0x31)),
-            Foreground = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x2D, 0x3F, 0x63)),
+            Background = MidiPlayerBrushes.Button,
+            Foreground = MidiPlayerBrushes.Text,
+            BorderBrush = MidiPlayerBrushes.ButtonBorder,
             BorderThickness = new Thickness(1),
             Padding = new Thickness(0),
             Margin = new Thickness(8, 0, 0, 0)
@@ -873,9 +862,9 @@ public partial class MainWindow
             Height = 32,
             FontSize = 12,
             ToolTip = "Close",
-            Background = new SolidColorBrush(Color.FromRgb(0x12, 0x1D, 0x31)),
-            Foreground = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x2D, 0x3F, 0x63)),
+            Background = MidiPlayerBrushes.Button,
+            Foreground = MidiPlayerBrushes.Text,
+            BorderBrush = MidiPlayerBrushes.ButtonBorder,
             BorderThickness = new Thickness(1),
             Padding = new Thickness(0),
             Margin = new Thickness(8, 0, 0, 0)
@@ -976,11 +965,8 @@ public partial class MainWindow
         {
             CornerRadius = new CornerRadius(12),
             BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x1F, 0x2D, 0x49)),
-            Background = new LinearGradientBrush(
-                Color.FromRgb(0x0F, 0x17, 0x2A),
-                Color.FromRgb(0x0B, 0x14, 0x24),
-                90),
+            BorderBrush = MidiPlayerBrushes.CardBorder,
+            Background = MidiPlayerBrushes.Card,
             Padding = new Thickness(10)
         };
         var queueDock = new DockPanel();
@@ -991,9 +977,9 @@ public partial class MainWindow
         queueTop.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var iconButtonStyle = new Style(typeof(Button));
-        iconButtonStyle.Setters.Add(new Setter(Control.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0x12, 0x1D, 0x31))));
-        iconButtonStyle.Setters.Add(new Setter(Control.ForegroundProperty, Brushes.White));
-        iconButtonStyle.Setters.Add(new Setter(Control.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(0x2D, 0x3F, 0x63))));
+        iconButtonStyle.Setters.Add(new Setter(Control.BackgroundProperty, MidiPlayerBrushes.Button));
+        iconButtonStyle.Setters.Add(new Setter(Control.ForegroundProperty, MidiPlayerBrushes.Text));
+        iconButtonStyle.Setters.Add(new Setter(Control.BorderBrushProperty, MidiPlayerBrushes.ButtonBorder));
         iconButtonStyle.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
         iconButtonStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
         iconButtonStyle.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Center));
@@ -1017,8 +1003,8 @@ public partial class MainWindow
             Value = true,
             Setters =
             {
-                new Setter(Control.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0x1D, 0x2D, 0x49))),
-                new Setter(Control.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(0x4A, 0x64, 0x95)))
+                new Setter(Control.BackgroundProperty, MidiPlayerBrushes.ButtonHover),
+                new Setter(Control.BorderBrushProperty, MidiPlayerBrushes.ButtonHoverBorder)
             }
         });
         iconButtonTemplate.Triggers.Add(new Trigger
@@ -1027,7 +1013,7 @@ public partial class MainWindow
             Value = true,
             Setters =
             {
-                new Setter(Control.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0x0D, 0x17, 0x28)))
+                new Setter(Control.BackgroundProperty, MidiPlayerBrushes.ButtonPressed)
             }
         });
         iconButtonTemplate.Triggers.Add(new Trigger
@@ -1037,15 +1023,15 @@ public partial class MainWindow
             Setters =
             {
                 new Setter(UIElement.OpacityProperty, 0.52),
-                new Setter(Control.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0x12, 0x1D, 0x31)))
+                new Setter(Control.BackgroundProperty, MidiPlayerBrushes.Button)
             }
         });
         iconButtonStyle.Setters.Add(new Setter(Control.TemplateProperty, iconButtonTemplate));
 
         var iconToggleStyle = new Style(typeof(ToggleButton));
-        iconToggleStyle.Setters.Add(new Setter(Control.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0x12, 0x1D, 0x31))));
-        iconToggleStyle.Setters.Add(new Setter(Control.ForegroundProperty, Brushes.White));
-        iconToggleStyle.Setters.Add(new Setter(Control.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(0x2D, 0x3F, 0x63))));
+        iconToggleStyle.Setters.Add(new Setter(Control.BackgroundProperty, MidiPlayerBrushes.Button));
+        iconToggleStyle.Setters.Add(new Setter(Control.ForegroundProperty, MidiPlayerBrushes.Text));
+        iconToggleStyle.Setters.Add(new Setter(Control.BorderBrushProperty, MidiPlayerBrushes.ButtonBorder));
         iconToggleStyle.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(1)));
         iconToggleStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
         iconToggleStyle.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Center));
@@ -1068,8 +1054,8 @@ public partial class MainWindow
             Value = true,
             Setters =
             {
-                new Setter(Control.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0x1D, 0x2D, 0x49))),
-                new Setter(Control.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(0x4A, 0x64, 0x95)))
+                new Setter(Control.BackgroundProperty, MidiPlayerBrushes.ButtonHover),
+                new Setter(Control.BorderBrushProperty, MidiPlayerBrushes.ButtonHoverBorder)
             }
         });
         iconToggleTemplate.Triggers.Add(new Trigger
@@ -1078,9 +1064,9 @@ public partial class MainWindow
             Value = true,
             Setters =
             {
-                new Setter(Control.ForegroundProperty, new SolidColorBrush(Color.FromRgb(0x63, 0xEA, 0xA0))),
-                new Setter(Control.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(0x3D, 0x9B, 0x6A))),
-                new Setter(Control.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0x12, 0x2B, 0x27)))
+                new Setter(Control.ForegroundProperty, MidiPlayerBrushes.Green),
+                new Setter(Control.BorderBrushProperty, MidiPlayerBrushes.GreenBorder),
+                new Setter(Control.BackgroundProperty, MidiPlayerBrushes.GreenFill)
             }
         });
         iconToggleTemplate.Triggers.Add(new Trigger
@@ -1098,7 +1084,7 @@ public partial class MainWindow
         nowPlayingStack.Children.Add(new TextBlock
         {
             Text = "NOW PLAYING",
-            Foreground = new SolidColorBrush(Color.FromRgb(0x5F, 0xD4, 0xFF)),
+            Foreground = MidiPlayerBrushes.NowPlayingCaption,
             FontSize = 11,
             FontWeight = FontWeights.SemiBold
         });
@@ -1108,7 +1094,7 @@ public partial class MainWindow
             Text = PlaylistDisplayName(playbackPlaylistId),
             FontSize = 13,
             FontWeight = FontWeights.SemiBold,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x7F, 0xE0, 0xFF)),
+            Foreground = MidiPlayerBrushes.NowPlayingPlaylist,
             TextTrimming = TextTrimming.CharacterEllipsis,
             Margin = new Thickness(0, 4, 0, 0)
         };
@@ -1118,7 +1104,7 @@ public partial class MainWindow
             Text = "Nothing playing",
             FontSize = 24,
             FontWeight = FontWeights.SemiBold,
-            Foreground = Brushes.White,
+            Foreground = MidiPlayerBrushes.Text,
             TextTrimming = TextTrimming.CharacterEllipsis,
             Margin = new Thickness(0, 2, 0, 0)
         };
@@ -1126,7 +1112,7 @@ public partial class MainWindow
         var lblNowPlayingMeta = new TextBlock
         {
             Text = "Pick a song from the playlist",
-            Foreground = new SolidColorBrush(Color.FromRgb(0xA9, 0xB9, 0xD8)),
+            Foreground = MidiPlayerBrushes.TextMuted,
             FontSize = 13,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
@@ -1162,10 +1148,11 @@ public partial class MainWindow
             """
             <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:noted="clr-namespace:Noted;assembly=Noted"
                    TargetType="ScrollBar">
               <Setter Property="Width" Value="12"/>
-              <Setter Property="Background" Value="#0D1627"/>
-              <Setter Property="BorderBrush" Value="#1F2D49"/>
+              <Setter Property="Background" Value="{x:Static noted:MidiPlayerBrushes.ScrollBar}"/>
+              <Setter Property="BorderBrush" Value="{x:Static noted:MidiPlayerBrushes.CardBorder}"/>
               <Setter Property="BorderThickness" Value="1"/>
               <Setter Property="Template">
                 <Setter.Value>
@@ -1183,13 +1170,13 @@ public partial class MainWindow
                           <Thumb>
                             <Thumb.Template>
                               <ControlTemplate TargetType="Thumb">
-                                <Border x:Name="ThumbBorder" Background="#4A6A9D" CornerRadius="4"/>
+                                <Border x:Name="ThumbBorder" Background="{x:Static noted:MidiPlayerBrushes.ScrollThumb}" CornerRadius="4"/>
                                 <ControlTemplate.Triggers>
                                   <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="ThumbBorder" Property="Background" Value="#5E83BF"/>
+                                    <Setter TargetName="ThumbBorder" Property="Background" Value="{x:Static noted:MidiPlayerBrushes.ScrollThumbHover}"/>
                                   </Trigger>
                                   <Trigger Property="IsDragging" Value="True">
-                                    <Setter TargetName="ThumbBorder" Property="Background" Value="#73A0E5"/>
+                                    <Setter TargetName="ThumbBorder" Property="Background" Value="{x:Static noted:MidiPlayerBrushes.ScrollThumbDrag}"/>
                                   </Trigger>
                                 </ControlTemplate.Triggers>
                               </ControlTemplate>
@@ -1214,10 +1201,11 @@ public partial class MainWindow
             """
             <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                   xmlns:noted="clr-namespace:Noted;assembly=Noted"
                    TargetType="ScrollBar">
               <Setter Property="Width" Value="16"/>
-              <Setter Property="Background" Value="#0D1627"/>
-              <Setter Property="BorderBrush" Value="#1F2D49"/>
+              <Setter Property="Background" Value="{x:Static noted:MidiPlayerBrushes.ScrollBar}"/>
+              <Setter Property="BorderBrush" Value="{x:Static noted:MidiPlayerBrushes.CardBorder}"/>
               <Setter Property="BorderThickness" Value="1"/>
               <Setter Property="Template">
                 <Setter.Value>
@@ -1236,16 +1224,16 @@ public partial class MainWindow
                             <Thumb.Template>
                               <ControlTemplate TargetType="Thumb">
                                 <Border x:Name="ThumbBorder"
-                                        Background="#4A6A9D"
+                                        Background="{x:Static noted:MidiPlayerBrushes.ScrollThumb}"
                                         CornerRadius="5"
                                         MinHeight="32"
                                         MinWidth="12"/>
                                 <ControlTemplate.Triggers>
                                   <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="ThumbBorder" Property="Background" Value="#5E83BF"/>
+                                    <Setter TargetName="ThumbBorder" Property="Background" Value="{x:Static noted:MidiPlayerBrushes.ScrollThumbHover}"/>
                                   </Trigger>
                                   <Trigger Property="IsDragging" Value="True">
-                                    <Setter TargetName="ThumbBorder" Property="Background" Value="#73A0E5"/>
+                                    <Setter TargetName="ThumbBorder" Property="Background" Value="{x:Static noted:MidiPlayerBrushes.ScrollThumbDrag}"/>
                                   </Trigger>
                                 </ControlTemplate.Triggers>
                               </ControlTemplate>
@@ -1267,8 +1255,8 @@ public partial class MainWindow
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Background = new SolidColorBrush(Color.FromRgb(0x0B, 0x14, 0x24)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x1F, 0x2D, 0x49)),
+            Background = MidiPlayerBrushes.Field,
+            BorderBrush = MidiPlayerBrushes.CardBorder,
             BorderThickness = new Thickness(1),
             Padding = new Thickness(0)
         };
@@ -1304,11 +1292,8 @@ public partial class MainWindow
         {
             CornerRadius = new CornerRadius(12),
             BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x1F, 0x2D, 0x49)),
-            Background = new LinearGradientBrush(
-                Color.FromRgb(0x0E, 0x15, 0x25),
-                Color.FromRgb(0x0A, 0x10, 0x1C),
-                90),
+            BorderBrush = MidiPlayerBrushes.CardBorder,
+            Background = MidiPlayerBrushes.ControlCard,
             Padding = new Thickness(12, 10, 12, 10),
             Margin = new Thickness(0, 8, 0, 0)
         };
@@ -1327,7 +1312,7 @@ public partial class MainWindow
             TextAlignment = TextAlignment.Right,
             Margin = new Thickness(0, 0, 8, 0),
             FontFamily = new FontFamily("Consolas, Courier New"),
-            Foreground = Brushes.White
+            Foreground = MidiPlayerBrushes.Text
         };
         Grid.SetColumn(lblPosition, 0);
         var seekSlider = new Slider
@@ -1347,7 +1332,7 @@ public partial class MainWindow
             TextAlignment = TextAlignment.Left,
             Margin = new Thickness(8, 0, 0, 0),
             FontFamily = new FontFamily("Consolas, Courier New"),
-            Foreground = Brushes.White
+            Foreground = MidiPlayerBrushes.Text
         };
         Grid.SetColumn(lblLength, 2);
         seekRow.Children.Add(lblPosition);
@@ -1501,8 +1486,8 @@ public partial class MainWindow
         };
         var volumePopupBorder = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0x12, 0x1D, 0x31)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x2D, 0x3F, 0x63)),
+            Background = MidiPlayerBrushes.Button,
+            BorderBrush = MidiPlayerBrushes.ButtonBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(10, 8, 10, 8),
@@ -1534,9 +1519,9 @@ public partial class MainWindow
             FontSize = 16,
             Height = 36,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            Background = new SolidColorBrush(Color.FromRgb(0x12, 0x1D, 0x31)),
-            Foreground = new SolidColorBrush(Color.FromRgb(0x63, 0xEA, 0xA0)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x3D, 0x9B, 0x6A)),
+            Background = MidiPlayerBrushes.Button,
+            Foreground = MidiPlayerBrushes.Green,
+            BorderBrush = MidiPlayerBrushes.GreenBorder,
             BorderThickness = new Thickness(1),
             Cursor = Cursors.Hand,
             ToolTip = "New playlist"
@@ -1545,7 +1530,7 @@ public partial class MainWindow
         playlistPopupInner.Children.Add(playlistPickerScroll);
         playlistPopupInner.Children.Add(new Border
         {
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x2D, 0x3F, 0x63)),
+            BorderBrush = MidiPlayerBrushes.ButtonBorder,
             BorderThickness = new Thickness(0, 1, 0, 0),
             Margin = new Thickness(0, 6, 0, 0),
             Padding = new Thickness(0, 8, 0, 0),
@@ -1553,8 +1538,8 @@ public partial class MainWindow
         });
         var playlistPopupBorder = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0x12, 0x1D, 0x31)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x2D, 0x3F, 0x63)),
+            Background = MidiPlayerBrushes.Button,
+            BorderBrush = MidiPlayerBrushes.ButtonBorder,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(10, 8, 10, 8),
@@ -1746,7 +1731,7 @@ public partial class MainWindow
 
         var lblStatus = new TextBlock
         {
-            Foreground = new SolidColorBrush(Color.FromRgb(0xA9, 0xB9, 0xD8)),
+            Foreground = MidiPlayerBrushes.TextMuted,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 1, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center
@@ -1758,7 +1743,7 @@ public partial class MainWindow
             Text = "No file loaded.",
             FontFamily = new FontFamily("Consolas, Courier New"),
             TextTrimming = TextTrimming.CharacterEllipsis,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x6F, 0x86, 0xB0)),
+            Foreground = MidiPlayerBrushes.TextInfo,
             Margin = new Thickness(0, 6, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Center
         };
@@ -1798,7 +1783,7 @@ public partial class MainWindow
             var t = text.TrimEnd();
             t = t.TrimEnd('.');
             lblStatus.Text = t;
-            lblStatus.Foreground = color ?? new SolidColorBrush(Color.FromRgb(0xC1, 0xCF, 0xEA));
+            lblStatus.Foreground = color ?? MidiPlayerBrushes.TextSoft;
         }
 
         static bool SongMatchesQuery(MidiSong song, string query)
@@ -2020,7 +2005,7 @@ public partial class MainWindow
                 }
             }
             txtInfo.Text = sb.ToString().TrimEnd();
-            txtInfo.Foreground = Brushes.White;
+            txtInfo.Foreground = MidiPlayerBrushes.Text;
         }
 
         void CloseDevice()
@@ -2295,19 +2280,16 @@ public partial class MainWindow
                 Owner = dlg,
                 WindowStyle = WindowStyle.None,
                 ShowInTaskbar = false,
-                Background = new SolidColorBrush(Color.FromRgb(0x0C, 0x14, 0x24))
+                Background = MidiPlayerBrushes.Dialog
             };
 
             var shell = new Border
             {
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0x2A, 0x3A, 0x59)),
+                BorderBrush = MidiPlayerBrushes.DialogBorder,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(14),
-                Background = new LinearGradientBrush(
-                    Color.FromRgb(0x0F, 0x17, 0x2A),
-                    Color.FromRgb(0x0B, 0x14, 0x24),
-                    90)
+                Background = MidiPlayerBrushes.Card
             };
 
             var root = new DockPanel();
@@ -2326,9 +2308,9 @@ public partial class MainWindow
                 Padding = new Thickness(16, 8, 16, 8),
                 Margin = new Thickness(0, 0, 8, 0),
                 IsDefault = true,
-                Foreground = Brushes.White,
-                Background = new SolidColorBrush(Color.FromRgb(0x12, 0x1D, 0x31)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0x2D, 0x3F, 0x63)),
+                Foreground = MidiPlayerBrushes.Text,
+                Background = MidiPlayerBrushes.Button,
+                BorderBrush = MidiPlayerBrushes.ButtonBorder,
                 BorderThickness = new Thickness(1),
                 FontFamily = new FontFamily("Segoe UI, Segoe UI Variable"),
                 FontSize = 14,
@@ -2340,9 +2322,9 @@ public partial class MainWindow
                 MinWidth = 88,
                 Padding = new Thickness(16, 8, 16, 8),
                 IsCancel = true,
-                Foreground = Brushes.White,
-                Background = new SolidColorBrush(Color.FromRgb(0x12, 0x1D, 0x31)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0x2D, 0x3F, 0x63)),
+                Foreground = MidiPlayerBrushes.Text,
+                Background = MidiPlayerBrushes.Button,
+                BorderBrush = MidiPlayerBrushes.ButtonBorder,
                 BorderThickness = new Thickness(1),
                 FontFamily = new FontFamily("Segoe UI, Segoe UI Variable"),
                 FontSize = 14,
@@ -2359,7 +2341,7 @@ public partial class MainWindow
             var titleBlock = new TextBlock
             {
                 Text = title,
-                Foreground = Brushes.White,
+                Foreground = MidiPlayerBrushes.Text,
                 FontWeight = FontWeights.SemiBold,
                 FontSize = 15,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -2393,7 +2375,7 @@ public partial class MainWindow
             var lbl = new TextBlock
             {
                 Text = label,
-                Foreground = new SolidColorBrush(Color.FromRgb(0xC1, 0xCF, 0xEA)),
+                Foreground = MidiPlayerBrushes.TextSoft,
                 FontSize = 13,
                 Margin = new Thickness(0, 0, 0, 8),
                 FontFamily = new FontFamily("Segoe UI, Segoe UI Variable"),
@@ -2405,11 +2387,11 @@ public partial class MainWindow
                 Padding = new Thickness(8, 6, 8, 6),
                 FontFamily = new FontFamily("Segoe UI, Segoe UI Variable"),
                 FontSize = 14,
-                Foreground = Brushes.White,
-                Background = new SolidColorBrush(Color.FromRgb(0x0B, 0x14, 0x24)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0x2A, 0x3A, 0x59)),
+                Foreground = MidiPlayerBrushes.Text,
+                Background = MidiPlayerBrushes.Field,
+                BorderBrush = MidiPlayerBrushes.DialogBorder,
                 BorderThickness = new Thickness(1),
-                CaretBrush = Brushes.White
+                CaretBrush = MidiPlayerBrushes.Text
             };
 
             var middle = new StackPanel();
@@ -2476,8 +2458,8 @@ public partial class MainWindow
         void RebuildPlaylistPickerUiImpl()
         {
             playlistPickerList.Children.Clear();
-            var selectedBg = new SolidColorBrush(Color.FromRgb(0x2A, 0x4A, 0x78));
-            var idleBg = new SolidColorBrush(Color.FromRgb(0x12, 0x1D, 0x31));
+            var selectedBg = MidiPlayerBrushes.PlaylistSelected;
+            var idleBg = MidiPlayerBrushes.Button;
 
             void AddPickerRow(string id, string label)
             {
@@ -2494,8 +2476,8 @@ public partial class MainWindow
                     Background = string.Equals(bid, currentPlaylistId, StringComparison.OrdinalIgnoreCase)
                         ? selectedBg
                         : idleBg,
-                    Foreground = Brushes.White,
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(0x2D, 0x3F, 0x63)),
+                    Foreground = MidiPlayerBrushes.Text,
+                    BorderBrush = MidiPlayerBrushes.ButtonBorder,
                     BorderThickness = new Thickness(1),
                     Cursor = Cursors.Hand
                 };
@@ -2586,7 +2568,7 @@ public partial class MainWindow
             CloseDevice();
             if (!File.Exists(path))
             {
-                SetStatus($"File not found: {path}", Brushes.IndianRed);
+                SetStatus($"File not found: {path}", MidiPlayerBrushes.TextError);
                 return false;
             }
 
@@ -2594,7 +2576,7 @@ public partial class MainWindow
             var openCommand = $"open \"{openPath}\" type sequencer alias {alias}";
             if (!TryMci(openCommand, null, out var err))
             {
-                SetStatus($"Failed to open MIDI: {GetMciError(err)}", Brushes.IndianRed);
+                SetStatus($"Failed to open MIDI: {GetMciError(err)}", MidiPlayerBrushes.TextError);
                 return false;
             }
 
@@ -2695,7 +2677,7 @@ public partial class MainWindow
             }
             if (!TryMci($"play {alias}", null, out var err))
             {
-                SetStatus($"Play failed: {GetMciError(err)}", Brushes.IndianRed);
+                SetStatus($"Play failed: {GetMciError(err)}", MidiPlayerBrushes.TextError);
                 return;
             }
             isPlaying = true;
@@ -2928,7 +2910,7 @@ public partial class MainWindow
             pausedPositionMs = QueryStatusNumber("position");
             if (!TryMci($"pause {alias}", null, out var err))
             {
-                SetStatus($"Pause failed: {GetMciError(err)}", Brushes.IndianRed);
+                SetStatus($"Pause failed: {GetMciError(err)}", MidiPlayerBrushes.TextError);
                 return;
             }
             isPlaying = false;
@@ -2968,7 +2950,7 @@ public partial class MainWindow
             lblLength.Text = "00:00";
             lblPosition.Text = "00:00";
             txtInfo.Text = "No file loaded.";
-            txtInfo.Foreground = new SolidColorBrush(Color.FromRgb(0xC1, 0xCF, 0xEA));
+            txtInfo.Foreground = MidiPlayerBrushes.TextSoft;
             ClearStartPreload();
             ClearNextPreload();
             HighlightCurrent();
@@ -3370,7 +3352,7 @@ public partial class MainWindow
                 listStack.Children.Add(new TextBlock
                 {
                     Text = "No tracks found.\nClick + to add MIDI files.",
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x9D, 0xB0, 0xD0)),
+                    Foreground = MidiPlayerBrushes.TextEmpty,
                     TextAlignment = TextAlignment.Center,
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(8, 24, 8, 8)
@@ -3393,15 +3375,12 @@ public partial class MainWindow
                          .OrderBy(g => g, StringComparer.OrdinalIgnoreCase))
                 groupOrder.Add(g);
 
-            for (var gi = 0; gi < groupOrder.Count; gi++)
+            foreach (var group in groupOrder)
             {
-                var group = groupOrder[gi];
-                var groupBrush = BrushForMidiGroup(group, gi, groupOrder.Count);
-
                 var headerCount = filteredIndexes.Count(i => playlist[i].Group == group);
                 var headerPanel = new Border
                 {
-                    Background = groupBrush,
+                    Background = MidiPlayerBrushes.GroupHeader,
                     CornerRadius = new CornerRadius(4),
                     Padding = new Thickness(8, 5, 8, 5),
                     Margin = new Thickness(0, 8, 0, 4),
@@ -3409,7 +3388,7 @@ public partial class MainWindow
                     {
                         Text = $"{group}  ({headerCount})",
                         FontWeight = FontWeights.SemiBold,
-                        Foreground = Brushes.White
+                        Foreground = MidiPlayerBrushes.GroupHeaderText
                     }
                 };
                 listStack.Children.Add(headerPanel);
@@ -3426,7 +3405,7 @@ public partial class MainWindow
                     {
                         TextWrapping = TextWrapping.Wrap,
                         VerticalAlignment = VerticalAlignment.Center,
-                        Foreground = Brushes.White
+                        Foreground = MidiPlayerBrushes.Text
                     };
                     line.Inlines.Add(new Run
                     {
@@ -3628,19 +3607,16 @@ public partial class MainWindow
                 Owner = dlg,
                 WindowStyle = WindowStyle.None,
                 ShowInTaskbar = false,
-                Background = new SolidColorBrush(Color.FromRgb(0x0C, 0x14, 0x24))
+                Background = MidiPlayerBrushes.Dialog
             };
 
             var shell = new Border
             {
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0x2A, 0x3A, 0x59)),
+                BorderBrush = MidiPlayerBrushes.DialogBorder,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(12),
-                Background = new LinearGradientBrush(
-                    Color.FromRgb(0x0F, 0x17, 0x2A),
-                    Color.FromRgb(0x0B, 0x14, 0x24),
-                    90)
+                Background = MidiPlayerBrushes.Card
             };
 
             var root = new DockPanel();
@@ -3648,7 +3624,7 @@ public partial class MainWindow
             var lblFindSong = new TextBlock
             {
                 Text = "Find Song",
-                Foreground = Brushes.White,
+                Foreground = MidiPlayerBrushes.Text,
                 FontWeight = FontWeights.SemiBold,
                 FontSize = 15,
                 Margin = new Thickness(0, 0, 0, 8)
@@ -3661,9 +3637,9 @@ public partial class MainWindow
                 Text = string.Empty,
                 Padding = new Thickness(8, 5, 8, 5),
                 FontFamily = new FontFamily("Consolas, Courier New"),
-                Foreground = Brushes.White,
-                Background = new SolidColorBrush(Color.FromRgb(0x0B, 0x14, 0x24)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0x2A, 0x3A, 0x59)),
+                Foreground = MidiPlayerBrushes.Text,
+                Background = MidiPlayerBrushes.Field,
+                BorderBrush = MidiPlayerBrushes.DialogBorder,
                 Margin = new Thickness(0, 0, 0, 8)
             };
             DockPanel.SetDock(txtFilter, Dock.Top);
@@ -3671,15 +3647,15 @@ public partial class MainWindow
 
             var resultList = new ListBox
             {
-                Background = new SolidColorBrush(Color.FromRgb(0x0B, 0x14, 0x24)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0x2A, 0x3A, 0x59)),
-                Foreground = Brushes.White
+                Background = MidiPlayerBrushes.Field,
+                BorderBrush = MidiPlayerBrushes.DialogBorder,
+                Foreground = MidiPlayerBrushes.Text
             };
             resultList.Resources[typeof(ScrollBar)] = playlistScrollBarStyle;
-            resultList.Resources[SystemColors.ScrollBarBrushKey] = new SolidColorBrush(Color.FromRgb(0x0D, 0x16, 0x27));
-            resultList.Resources[SystemColors.ControlBrushKey] = new SolidColorBrush(Color.FromRgb(0x0D, 0x16, 0x27));
-            resultList.Resources[SystemColors.ControlLightBrushKey] = new SolidColorBrush(Color.FromRgb(0x1E, 0x2B, 0x45));
-            resultList.Resources[SystemColors.ControlDarkBrushKey] = new SolidColorBrush(Color.FromRgb(0x1E, 0x2B, 0x45));
+            resultList.Resources[SystemColors.ScrollBarBrushKey] = MidiPlayerBrushes.ListControl;
+            resultList.Resources[SystemColors.ControlBrushKey] = MidiPlayerBrushes.ListControl;
+            resultList.Resources[SystemColors.ControlLightBrushKey] = MidiPlayerBrushes.ListControlEdge;
+            resultList.Resources[SystemColors.ControlDarkBrushKey] = MidiPlayerBrushes.ListControlEdge;
             root.Children.Add(resultList);
 
             List<int> resultIndexes = [];
@@ -3701,7 +3677,7 @@ public partial class MainWindow
                         Tag = idx,
                         Padding = new Thickness(6, 4, 6, 4),
                         Content = $"{song.Title}  ({song.Group})",
-                        Foreground = Brushes.White
+                        Foreground = MidiPlayerBrushes.Text
                     };
                     resultList.Items.Add(item);
                 }
