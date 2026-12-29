@@ -11,6 +11,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ICSharpCode.AvalonEdit;
 using Ookii.Dialogs.Wpf;
+using Noted.Services;
 using Path = System.IO.Path;
 
 namespace Noted;
@@ -268,6 +269,7 @@ internal sealed class DrawingExportWindow : Window
 
     public DrawingExportWindow(MainWindow host, string tabName, string tabId, string baseName, List<DrawingExportItem> items)
     {
+        AppTheme.KeepLight(this);
         _host = host;
         _tabId = tabId;
         _suggestedFolder = Path.Combine(

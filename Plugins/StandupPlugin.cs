@@ -10,6 +10,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using Noted.Models;
+using Noted.Services;
 
 namespace Noted;
 
@@ -363,7 +364,7 @@ public partial class MainWindow
 
         var statusText = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 8, 0, 0),
             TextWrapping = TextWrapping.Wrap
         };
@@ -446,7 +447,7 @@ public partial class MainWindow
         void SetStatus(string message, Brush? brush = null)
         {
             statusText.Text = message;
-            statusText.Foreground = brush ?? Brushes.DimGray;
+            statusText.Foreground = brush ?? ThemeBrushes.DimGray;
         }
 
         void PersistCurrentNotes()
@@ -494,7 +495,7 @@ public partial class MainWindow
                         Focusable = false,
                         Padding = new Thickness(6, prevIsoWeek == null ? 2 : 14, 6, 6),
                         FontWeight = FontWeights.SemiBold,
-                        Foreground = Brushes.DimGray,
+                        Foreground = ThemeBrushes.DimGray,
                         Background = Brushes.Transparent
                     });
                     prevIsoWeek = isoWeek;
@@ -710,7 +711,7 @@ public partial class MainWindow
         content.Children.Add(new TextBlock
         {
             Text = "Enable a day to have a standup at the chosen time.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 8)
         });
 
@@ -784,7 +785,7 @@ public partial class MainWindow
         content.Children.Add(new TextBlock
         {
             Text = "0 = never delete; otherwise the number of days to keep.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 6)
         });
 

@@ -99,7 +99,7 @@ internal sealed class ColorPalettesWindow : Window
         {
             Text = "Colors",
             FontWeight = FontWeights.SemiBold,
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 4),
         };
         DockPanel.SetDock(rightHeader, Dock.Top);
@@ -129,7 +129,7 @@ internal sealed class ColorPalettesWindow : Window
         _emptyHint = new TextBlock
         {
             Text = "This palette has no colors yet. Click \"+ Add color\" to add one.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(4, 12, 0, 0),
             Visibility = Visibility.Collapsed,
         };
@@ -157,7 +157,7 @@ internal sealed class ColorPalettesWindow : Window
         {
             Text = "Palettes",
             FontWeight = FontWeights.SemiBold,
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 4),
         };
         DockPanel.SetDock(header, Dock.Top);
@@ -185,7 +185,7 @@ internal sealed class ColorPalettesWindow : Window
         borderFactory.SetValue(FrameworkElement.WidthProperty, 20.0);
         borderFactory.SetValue(FrameworkElement.HeightProperty, 20.0);
         borderFactory.SetValue(FrameworkElement.MarginProperty, new Thickness(4, 0, 4, 0));
-        borderFactory.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(0xB0, 0xB0, 0xB0)));
+        borderFactory.SetValue(Border.BorderBrushProperty, ThemeBrushes.Rgb(0xB0, 0xB0, 0xB0));
         borderFactory.SetValue(Border.BorderThicknessProperty, new Thickness(1));
         borderFactory.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
         borderFactory.SetBinding(Border.BackgroundProperty, new Binding(nameof(ColorRow.Brush)));
@@ -340,7 +340,7 @@ internal sealed class ColorPalettesWindow : Window
     {
         if (_palettesList.SelectedItem is not PaletteRow row) return;
 
-        var pick = new DrawingColorPickerWindow(null) { Owner = this };
+        var pick = new DrawingColorPickerWindow(null, keepLight: false) { Owner = this };
         if (pick.ShowDialog() != true || string.IsNullOrWhiteSpace(pick.ResultHex))
             return;
 
@@ -357,7 +357,7 @@ internal sealed class ColorPalettesWindow : Window
         if (_palettesList.SelectedItem is not PaletteRow row) return;
         if (_colorsGrid.SelectedItem is not ColorRow color) return;
 
-        var pick = new DrawingColorPickerWindow(color.Hex) { Owner = this };
+        var pick = new DrawingColorPickerWindow(color.Hex, keepLight: false) { Owner = this };
         if (pick.ShowDialog() != true || string.IsNullOrWhiteSpace(pick.ResultHex))
             return;
 
@@ -470,7 +470,7 @@ internal sealed class ColorPalettesWindow : Window
             ShowInTaskbar = false,
         };
         var sp = new StackPanel { Margin = new Thickness(14) };
-        sp.Children.Add(new TextBlock { Text = label, Foreground = Brushes.DimGray, Margin = new Thickness(0, 0, 0, 4) });
+        sp.Children.Add(new TextBlock { Text = label, Foreground = ThemeBrushes.DimGray, Margin = new Thickness(0, 0, 0, 4) });
         var tb = new TextBox { Text = initial, Margin = new Thickness(0, 0, 0, 12) };
         sp.Children.Add(tb);
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };

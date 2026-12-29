@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ICSharpCode.AvalonEdit;
+using Noted.Services;
 
 namespace Noted;
 
@@ -27,7 +28,7 @@ public partial class MainWindow
 
         var status = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 8, 0, 0),
             TextWrapping = TextWrapping.Wrap
         };
@@ -56,7 +57,7 @@ public partial class MainWindow
         topPanel.Children.Add(new TextBlock
         {
             Text = "Paste JSON on the left. The pretty-printed result appears on the right. Nothing is saved when this window closes.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 4)
         });
@@ -124,7 +125,7 @@ public partial class MainWindow
         PlainTextClipboard.Attach(editorOut);
         var editorBorder = new Border
         {
-            BorderBrush = Brushes.Gainsboro,
+            BorderBrush = ThemeBrushes.Gainsboro,
             BorderThickness = new Thickness(1),
             Child = editorOut
         };
@@ -145,7 +146,7 @@ public partial class MainWindow
         {
             statusClearTimer.Stop();
             status.Text = message;
-            status.Foreground = brush ?? Brushes.DimGray;
+            status.Foreground = brush ?? ThemeBrushes.DimGray;
             if (autoClear)
                 statusClearTimer.Start();
         }
@@ -181,12 +182,12 @@ public partial class MainWindow
                 var location = ex.LineNumber.HasValue
                     ? $" (line {ex.LineNumber + 1}, pos {ex.BytePositionInLine + 1})"
                     : string.Empty;
-                SetStatus($"Invalid JSON{location}: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"Invalid JSON{location}: {ex.Message}", ThemeBrushes.IndianRed);
             }
             catch (Exception ex)
             {
                 editorOut.Text = string.Empty;
-                SetStatus($"Error: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"Error: {ex.Message}", ThemeBrushes.IndianRed);
             }
         }
 

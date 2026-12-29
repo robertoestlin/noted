@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using Noted.Models;
+using Noted.Services;
 
 namespace Noted;
 
@@ -243,7 +244,7 @@ public partial class MainWindow
             var weeksContainer = new StackPanel();
             var weeksBorder = new Border
             {
-                BorderBrush = Brushes.Gainsboro,
+                BorderBrush = ThemeBrushes.Gainsboro,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(4),
                 Margin = new Thickness(0, 0, 0, 8),
@@ -287,15 +288,15 @@ public partial class MainWindow
 
                     var cell = new Border
                     {
-                        BorderBrush = Brushes.Gainsboro,
+                        BorderBrush = ThemeBrushes.Gainsboro,
                         BorderThickness = new Thickness(1),
                         CornerRadius = new CornerRadius(3),
                         Margin = new Thickness(1),
                         Padding = new Thickness(4),
                         Background = date.Date == today && inCurrentMonth
-                            ? new SolidColorBrush(Color.FromRgb(255, 245, 199))
+                            ? ThemeBrushes.Rgb(255, 245, 199)
                             : inCurrentMonth && isWeekend
-                                ? new SolidColorBrush(Color.FromRgb(255, 236, 236))
+                                ? ThemeBrushes.Rgb(255, 236, 236)
                                 : Brushes.Transparent,
                         Opacity = inCurrentMonth ? 1.0 : 0.45
                     };
@@ -336,7 +337,7 @@ public partial class MainWindow
 
                         if (!TryNormalizeTimeReportDayValue(raw, out var normalizedValue))
                         {
-                            hoursBox.BorderBrush = Brushes.IndianRed;
+                            hoursBox.BorderBrush = ThemeBrushes.IndianRed;
                             return;
                         }
 

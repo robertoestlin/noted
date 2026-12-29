@@ -7,5 +7,6 @@
 - Create a drawing by right-clicking in the text. The drawing window opens maximized.
 - Wide images are shown no wider than the line, and can be resized from there.
 - Copy an image to the clipboard by right-clicking it.
+- Dark theme, chosen in Settings > Colors. The drawing windows stay light.
 - Source Code Pro is included and is the default font (size 15, medium). Your own font settings are kept.
 - Fixes for large drawings and for drawings on long-term and documentation pages.

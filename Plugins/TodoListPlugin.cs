@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Noted.Models;
+using Noted.Services;
 
 namespace Noted;
 
@@ -221,24 +222,24 @@ public partial class MainWindow
 
     private static Brush GetStatusBrush(TodoStatus status) => status switch
     {
-        TodoStatus.Queued => new SolidColorBrush(Color.FromRgb(0x6E, 0x77, 0x81)),
-        TodoStatus.Active => new SolidColorBrush(Color.FromRgb(0x09, 0x69, 0xDA)),
-        TodoStatus.Waiting => new SolidColorBrush(Color.FromRgb(0xC2, 0x41, 0x0C)),
-        TodoStatus.Blocked => new SolidColorBrush(Color.FromRgb(0xCF, 0x22, 0x2E)),
-        TodoStatus.Done => new SolidColorBrush(Color.FromRgb(0x1A, 0x7F, 0x37)),
-        TodoStatus.Cancelled => new SolidColorBrush(Color.FromRgb(0x57, 0x60, 0x6A)),
-        _ => new SolidColorBrush(Color.FromRgb(0x6E, 0x77, 0x81))
+        TodoStatus.Queued => ThemeBrushes.Rgb(0x6E, 0x77, 0x81),
+        TodoStatus.Active => ThemeBrushes.Rgb(0x09, 0x69, 0xDA),
+        TodoStatus.Waiting => ThemeBrushes.Rgb(0xC2, 0x41, 0x0C),
+        TodoStatus.Blocked => ThemeBrushes.Rgb(0xCF, 0x22, 0x2E),
+        TodoStatus.Done => ThemeBrushes.Rgb(0x1A, 0x7F, 0x37),
+        TodoStatus.Cancelled => ThemeBrushes.Rgb(0x57, 0x60, 0x6A),
+        _ => ThemeBrushes.Rgb(0x6E, 0x77, 0x81)
     };
 
     private static Brush GetStatusBackgroundBrush(TodoStatus status) => status switch
     {
-        TodoStatus.Queued => new SolidColorBrush(Color.FromRgb(0xEA, 0xEE, 0xF2)),
-        TodoStatus.Active => new SolidColorBrush(Color.FromRgb(0xDD, 0xF4, 0xFF)),
-        TodoStatus.Waiting => new SolidColorBrush(Color.FromRgb(0xFF, 0xED, 0xD5)),
-        TodoStatus.Blocked => new SolidColorBrush(Color.FromRgb(0xFF, 0xE6, 0xE6)),
-        TodoStatus.Done => new SolidColorBrush(Color.FromRgb(0xDA, 0xFB, 0xE1)),
-        TodoStatus.Cancelled => new SolidColorBrush(Color.FromRgb(0xF0, 0xF3, 0xF6)),
-        _ => new SolidColorBrush(Color.FromRgb(0xEA, 0xEE, 0xF2))
+        TodoStatus.Queued => ThemeBrushes.Rgb(0xEA, 0xEE, 0xF2),
+        TodoStatus.Active => ThemeBrushes.Rgb(0xDD, 0xF4, 0xFF),
+        TodoStatus.Waiting => ThemeBrushes.Rgb(0xFF, 0xED, 0xD5),
+        TodoStatus.Blocked => ThemeBrushes.Rgb(0xFF, 0xE6, 0xE6),
+        TodoStatus.Done => ThemeBrushes.Rgb(0xDA, 0xFB, 0xE1),
+        TodoStatus.Cancelled => ThemeBrushes.Rgb(0xF0, 0xF3, 0xF6),
+        _ => ThemeBrushes.Rgb(0xEA, 0xEE, 0xF2)
     };
 
     /// <summary>User-visible task status label (panel badges, tooltips, menus).</summary>
@@ -477,7 +478,7 @@ public partial class MainWindow
             Text = group.Name,
             FontWeight = FontWeights.SemiBold,
             FontSize = 12,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x57, 0x60, 0x6A)),
+            Foreground = ThemeBrushes.Rgb(0x57, 0x60, 0x6A),
             VerticalAlignment = VerticalAlignment.Center
         };
         Grid.SetColumn(headerText, 0);
@@ -495,11 +496,11 @@ public partial class MainWindow
             Background = Brushes.Transparent,
             BorderBrush = Brushes.Transparent,
             BorderThickness = new Thickness(0),
-            Foreground = new SolidColorBrush(Color.FromRgb(0x6E, 0x77, 0x81)),
+            Foreground = ThemeBrushes.Rgb(0x6E, 0x77, 0x81),
             Cursor = Cursors.Hand
         };
-        addButton.MouseEnter += (_, _) => addButton.Foreground = new SolidColorBrush(Color.FromRgb(0x09, 0x69, 0xDA));
-        addButton.MouseLeave += (_, _) => addButton.Foreground = new SolidColorBrush(Color.FromRgb(0x6E, 0x77, 0x81));
+        addButton.MouseEnter += (_, _) => addButton.Foreground = ThemeBrushes.Rgb(0x09, 0x69, 0xDA);
+        addButton.MouseLeave += (_, _) => addButton.Foreground = ThemeBrushes.Rgb(0x6E, 0x77, 0x81);
         addButton.Click += (_, _) => ShowAddTodoDialog(area.Id, group.Id);
         Grid.SetColumn(addButton, 1);
         headerRow.Children.Add(addButton);
@@ -541,8 +542,8 @@ public partial class MainWindow
 
         var card = new Border
         {
-            Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xE1, 0xE4, 0xE8)),
+            Background = ThemeBrushes.White,
+            BorderBrush = ThemeBrushes.Rgb(0xE1, 0xE4, 0xE8),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(10, 8, 8, 8),
@@ -562,7 +563,7 @@ public partial class MainWindow
         => new()
         {
             Text = text,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x8B, 0x95, 0xA1)),
+            Foreground = ThemeBrushes.Rgb(0x8B, 0x95, 0xA1),
             Margin = new Thickness(0, 0, 0, 4),
             FontSize = 12,
             FontStyle = FontStyles.Italic
@@ -815,8 +816,8 @@ public partial class MainWindow
                 TextDecorations = isCompleted ? TextDecorations.Strikethrough : null,
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = isCompleted
-                    ? new SolidColorBrush(Color.FromRgb(0x8B, 0x95, 0xA1))
-                    : new SolidColorBrush(Color.FromRgb(0x1F, 0x23, 0x28))
+                    ? ThemeBrushes.Rgb(0x8B, 0x95, 0xA1)
+                    : ThemeBrushes.Rgb(0x1F, 0x23, 0x28)
             };
             if (isOverdue)
             {
@@ -841,8 +842,8 @@ public partial class MainWindow
                     var statusBg = GetStatusBackgroundBrush(item.Status);
                     Brush? statusBorder = item.Status switch
                     {
-                        TodoStatus.Waiting => new SolidColorBrush(Color.FromRgb(0xFB, 0x92, 0x3C)),
-                        TodoStatus.Cancelled => new SolidColorBrush(Color.FromRgb(0xD0, 0xD7, 0xDE)),
+                        TodoStatus.Waiting => ThemeBrushes.Rgb(0xFB, 0x92, 0x3C),
+                        TodoStatus.Cancelled => ThemeBrushes.Rgb(0xD0, 0xD7, 0xDE),
                         _ => null
                     };
                     contentPanel.Children.Add(BuildPillBadge(
@@ -856,9 +857,9 @@ public partial class MainWindow
                 {
                     contentPanel.Children.Add(BuildPillBadge(
                         "Prio",
-                        new SolidColorBrush(Color.FromRgb(0x9D, 0x17, 0x4D)),
-                        new SolidColorBrush(Color.FromRgb(0xFC, 0xE7, 0xF3)),
-                        new SolidColorBrush(Color.FromRgb(0xF9, 0xA8, 0xD4)),
+                        ThemeBrushes.Rgb(0x9D, 0x17, 0x4D),
+                        ThemeBrushes.Rgb(0xFC, 0xE7, 0xF3),
+                        ThemeBrushes.Rgb(0xF9, 0xA8, 0xD4),
                         FontWeights.Bold,
                         compact: true));
                 }
@@ -910,7 +911,7 @@ public partial class MainWindow
                 Background = Brushes.Transparent,
                 BorderBrush = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
-                Foreground = new SolidColorBrush(Color.FromRgb(0x8B, 0x95, 0xA1)),
+                Foreground = ThemeBrushes.Rgb(0x8B, 0x95, 0xA1),
                 FontSize = 14,
                 FontWeight = FontWeights.Normal,
                 Opacity = 0.6,
@@ -920,12 +921,12 @@ public partial class MainWindow
             removeButton.MouseEnter += (_, _) =>
             {
                 removeButton.Opacity = 1.0;
-                removeButton.Foreground = new SolidColorBrush(Color.FromRgb(0xCF, 0x22, 0x2E));
+                removeButton.Foreground = ThemeBrushes.Rgb(0xCF, 0x22, 0x2E);
             };
             removeButton.MouseLeave += (_, _) =>
             {
                 removeButton.Opacity = 0.6;
-                removeButton.Foreground = new SolidColorBrush(Color.FromRgb(0x8B, 0x95, 0xA1));
+                removeButton.Foreground = ThemeBrushes.Rgb(0x8B, 0x95, 0xA1);
             };
             removeButton.Click += (_, _) =>
             {
@@ -974,8 +975,8 @@ public partial class MainWindow
         {
             Text = "\u2713",
             Foreground = isCancelled
-                ? new SolidColorBrush(Color.FromRgb(0x57, 0x60, 0x6A))
-                : new SolidColorBrush(Color.FromRgb(0x1A, 0x7F, 0x37)),
+                ? ThemeBrushes.Rgb(0x57, 0x60, 0x6A)
+                : ThemeBrushes.Rgb(0x1A, 0x7F, 0x37),
             FontSize = 18,
             FontWeight = FontWeights.Bold,
             VerticalAlignment = VerticalAlignment.Top,
@@ -993,7 +994,7 @@ public partial class MainWindow
         {
             Text = item.Text,
             FontSize = 14,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x1F, 0x23, 0x28)),
+            Foreground = ThemeBrushes.Rgb(0x1F, 0x23, 0x28),
             Opacity = 0.9,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 2)
@@ -1006,7 +1007,7 @@ public partial class MainWindow
         var detailsText = new TextBlock
         {
             Text = $"{endedVerb} at {completedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} \u2022 {GetTodoItemLocationLabel(item)}",
-            Foreground = new SolidColorBrush(Color.FromRgb(0x6E, 0x77, 0x81)),
+            Foreground = ThemeBrushes.Rgb(0x6E, 0x77, 0x81),
             FontSize = 12
         };
         textContainer.Children.Add(detailsText);
@@ -1017,7 +1018,7 @@ public partial class MainWindow
                 "Cancelled",
                 GetStatusBrush(TodoStatus.Cancelled),
                 GetStatusBackgroundBrush(TodoStatus.Cancelled),
-                new SolidColorBrush(Color.FromRgb(0xD0, 0xD7, 0xDE)),
+                ThemeBrushes.Rgb(0xD0, 0xD7, 0xDE),
                 compact: false);
             cancelledBadge.Margin = new Thickness(0, 4, 0, 0);
             cancelledBadge.HorizontalAlignment = HorizontalAlignment.Left;
@@ -1032,7 +1033,7 @@ public partial class MainWindow
             Padding = new Thickness(0, 2, 0, 2),
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
-            Foreground = new SolidColorBrush(Color.FromRgb(0x09, 0x69, 0xDA)),
+            Foreground = ThemeBrushes.Rgb(0x09, 0x69, 0xDA),
             Cursor = Cursors.Hand,
             FontSize = 12
         };
@@ -1045,7 +1046,7 @@ public partial class MainWindow
         var border = new Border
         {
             Background = Brushes.Transparent,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xE1, 0xE4, 0xE8)),
+            BorderBrush = ThemeBrushes.Rgb(0xE1, 0xE4, 0xE8),
             BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(0, 0, 0, 8),
             Margin = new Thickness(0, 0, 0, 4),
@@ -1491,7 +1492,7 @@ public partial class MainWindow
         var statusText = new TextBlock
         {
             Margin = new Thickness(0, 0, 0, 8),
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Text = $"Status: {GetTodoStatusDisplayName(item.Status)} · Created: {createdText}"
         };
@@ -1559,7 +1560,7 @@ public partial class MainWindow
         {
             FontFamily = new FontFamily("Consolas, Courier New"),
             FontSize = 12,
-            BorderBrush = Brushes.LightGray,
+            BorderBrush = ThemeBrushes.LightGray,
             BorderThickness = new Thickness(1),
             HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
@@ -1714,7 +1715,7 @@ public partial class MainWindow
 
         var statusText = new TextBlock
         {
-            Foreground = Brushes.MediumSeaGreen,
+            Foreground = ThemeBrushes.MediumSeaGreen,
             Margin = new Thickness(0, 6, 0, 0),
             Text = string.Empty
         };
@@ -1834,7 +1835,7 @@ public partial class MainWindow
                         Background = Brushes.Transparent,
                         BorderBrush = Brushes.Transparent,
                         BorderThickness = new Thickness(0),
-                        Foreground = Brushes.Gray,
+                        Foreground = ThemeBrushes.Gray,
                         FontSize = 12,
                         Opacity = 0.55,
                         Padding = new Thickness(0)
@@ -1842,12 +1843,12 @@ public partial class MainWindow
                     removeButton.MouseEnter += (_, _) =>
                     {
                         removeButton.Opacity = 1.0;
-                        removeButton.Foreground = Brushes.DimGray;
+                        removeButton.Foreground = ThemeBrushes.DimGray;
                     };
                     removeButton.MouseLeave += (_, _) =>
                     {
                         removeButton.Opacity = 0.55;
-                        removeButton.Foreground = Brushes.Gray;
+                        removeButton.Foreground = ThemeBrushes.Gray;
                     };
                     removeButton.Click += (_, _) =>
                     {

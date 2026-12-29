@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using Noted.Services;
 using Path = System.IO.Path;
 
 namespace Noted;
@@ -315,6 +316,7 @@ internal sealed partial class DrawingWindow
             ResizeMode = ResizeMode.NoResize,
             ShowInTaskbar = false,
         };
+        AppTheme.KeepLight(dlg);
         var root = new StackPanel { Margin = new Thickness(16) };
         root.Children.Add(new TextBlock
         {

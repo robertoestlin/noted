@@ -89,7 +89,7 @@ public partial class MainWindow
         emptyStack.Children.Add(new TextBlock
         {
             Text = "Create your first doc package to start writing documentation.",
-            Foreground = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55)),
+            Foreground = ThemeBrushes.Rgb(0x55, 0x55, 0x55),
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 0, 0, 16)
         });
@@ -147,7 +147,7 @@ public partial class MainWindow
         {
             Width = 4,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            Background = new SolidColorBrush(Color.FromRgb(0xE0, 0xE0, 0xE0))
+            Background = ThemeBrushes.Rgb(0xE0, 0xE0, 0xE0)
         };
         Grid.SetColumn(splitter, 1);
         _docMainGrid.Children.Add(splitter);
@@ -341,7 +341,7 @@ public partial class MainWindow
             _docEditorHost.Content = new TextBlock
             {
                 Text = "Select or create a page to start writing.",
-                Foreground = new SolidColorBrush(Color.FromRgb(0x80, 0x80, 0x80)),
+                Foreground = ThemeBrushes.Rgb(0x80, 0x80, 0x80),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -1059,12 +1059,7 @@ public partial class MainWindow
         private static readonly Brush Fill = CodeChromeBrush(Color.FromRgb(0xF3, 0xF4, 0xF6));
         private static readonly Brush LeftAccent = CodeChromeBrush(Color.FromRgb(0xD9, 0xDF, 0xEA));
 
-        private static SolidColorBrush CodeChromeBrush(Color c)
-        {
-            var b = new SolidColorBrush(c);
-            b.Freeze();
-            return b;
-        }
+        private static SolidColorBrush CodeChromeBrush(Color c) => ThemeBrushes.For(c);
 
         public KnownLayer Layer => KnownLayer.Background;
 

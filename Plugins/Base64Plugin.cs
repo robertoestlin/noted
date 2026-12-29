@@ -3,6 +3,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Noted.Services;
 
 namespace Noted;
 
@@ -387,7 +388,7 @@ public partial class MainWindow
         var lblPaddingNote = new TextBlock
         {
             Text = "Note: Base64URL padding ('=') is less common, but valid (RFC 4648).",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 4),
             TextWrapping = TextWrapping.Wrap
         };
@@ -418,7 +419,7 @@ public partial class MainWindow
         };
         var encodeMathFrame = new Border
         {
-            BorderBrush = Brushes.Gainsboro,
+            BorderBrush = ThemeBrushes.Gainsboro,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(8),
@@ -433,7 +434,7 @@ public partial class MainWindow
         };
         var decodeMathFrame = new Border
         {
-            BorderBrush = Brushes.Gainsboro,
+            BorderBrush = ThemeBrushes.Gainsboro,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(8),
@@ -443,7 +444,7 @@ public partial class MainWindow
         mathGrid.Children.Add(decodeMathFrame);
         var status = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 8),
             TextWrapping = TextWrapping.Wrap
         };
@@ -541,7 +542,7 @@ public partial class MainWindow
         encodeInputHeader.Children.Add(new TextBlock
         {
             Text = "Base64 [A-Za-z0-9+/=]  |  Base64URL [A-Za-z0-9_-] (+ optional trailing '=').",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             FontSize = 11
         });
         Grid.SetRow(encodeInputHeader, 2);
@@ -598,7 +599,7 @@ public partial class MainWindow
 
         var lblEncodeOutMeta = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 4, 0, 4),
             Text = "Output controls: none"
         };
@@ -625,7 +626,7 @@ public partial class MainWindow
         var columnSeparator = new Border
         {
             Width = 1,
-            Background = Brushes.Gainsboro,
+            Background = ThemeBrushes.Gainsboro,
             Margin = new Thickness(0, 0, 8, 0)
         };
         Grid.SetColumn(columnSeparator, 1);
@@ -690,7 +691,7 @@ public partial class MainWindow
         decodeInputHeader.Children.Add(new TextBlock
         {
             Text = "Base64 [A-Za-z0-9+/=]  |  Base64URL [A-Za-z0-9_-] (+ optional trailing '=').",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             FontSize = 11
         });
         Grid.SetRow(decodeInputHeader, 2);
@@ -748,7 +749,7 @@ public partial class MainWindow
 
         var lblDecodeOutMeta = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 4, 0, 4),
             Text = "Output controls: none"
         };
@@ -783,7 +784,7 @@ public partial class MainWindow
         void SetStatus(string message, Brush? brush = null)
         {
             status.Text = message;
-            status.Foreground = brush ?? Brushes.DimGray;
+            status.Foreground = brush ?? ThemeBrushes.DimGray;
         }
 
         void ShowScrollableTextDialog(string title, string content)
@@ -942,7 +943,7 @@ public partial class MainWindow
             {
                 ClearEncodePaddedOutputs();
                 if (setStatusMessage)
-                    SetStatus($"Encode: {ex.Message}", Brushes.IndianRed);
+                    SetStatus($"Encode: {ex.Message}", ThemeBrushes.IndianRed);
                 return false;
             }
         }
@@ -1000,7 +1001,7 @@ public partial class MainWindow
                             SetStatus(useBase64Url
                                 ? "Decode: invalid Base64URL input (allowed: A-Z a-z 0-9 - _). Could not decode."
                                 : "Decode: invalid Base64 input (allowed: A-Z a-z 0-9 + / =). Could not decode.",
-                                Brushes.IndianRed);
+                                ThemeBrushes.IndianRed);
                         return false;
                     }
 
@@ -1014,7 +1015,7 @@ public partial class MainWindow
                         SetStatus(useBase64Url
                             ? "Decode: invalid Base64URL input (allowed: A-Z a-z 0-9 - _). Showing best-effort decode."
                             : "Decode: invalid Base64 input (allowed: A-Z a-z 0-9 + / =). Showing best-effort decode.",
-                            Brushes.IndianRed);
+                            ThemeBrushes.IndianRed);
                     return false;
                 }
 
@@ -1033,7 +1034,7 @@ public partial class MainWindow
                 UpdateDecodeOutputMeta(string.Empty);
                 ClearDecodePaddedOutputs();
                 if (setStatusMessage)
-                    SetStatus("Decode: invalid Base64/Base64URL input.", Brushes.IndianRed);
+                    SetStatus("Decode: invalid Base64/Base64URL input.", ThemeBrushes.IndianRed);
                 return false;
             }
             catch (Exception ex)
@@ -1042,7 +1043,7 @@ public partial class MainWindow
                 UpdateDecodeOutputMeta(string.Empty);
                 ClearDecodePaddedOutputs();
                 if (setStatusMessage)
-                    SetStatus($"Decode: {ex.Message}", Brushes.IndianRed);
+                    SetStatus($"Decode: {ex.Message}", ThemeBrushes.IndianRed);
                 return false;
             }
         }
@@ -1058,11 +1059,11 @@ public partial class MainWindow
             if (encodeOk && decodeOk)
                 SetStatus("Mode changed: encode/decode outputs refreshed.");
             else if (encodeOk)
-                SetStatus("Mode changed: encode refreshed; decode has invalid input.", Brushes.IndianRed);
+                SetStatus("Mode changed: encode refreshed; decode has invalid input.", ThemeBrushes.IndianRed);
             else if (decodeOk)
-                SetStatus("Mode changed: decode refreshed; encode failed.", Brushes.IndianRed);
+                SetStatus("Mode changed: decode refreshed; encode failed.", ThemeBrushes.IndianRed);
             else
-                SetStatus("Mode changed: unable to refresh outputs from current inputs.", Brushes.IndianRed);
+                SetStatus("Mode changed: unable to refresh outputs from current inputs.", ThemeBrushes.IndianRed);
         }
 
         rbEncodeBase64.Checked += (_, _) => RefreshAllForModeChange();

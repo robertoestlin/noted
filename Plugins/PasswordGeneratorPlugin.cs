@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Noted.Services;
 
 namespace Noted;
 
@@ -112,7 +113,7 @@ public partial class MainWindow
         var bottom = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
         var status = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 8),
             TextWrapping = TextWrapping.Wrap
         };
@@ -137,7 +138,7 @@ public partial class MainWindow
         void SetStatus(string message, Brush? brush = null)
         {
             status.Text = message;
-            status.Foreground = brush ?? Brushes.DimGray;
+            status.Foreground = brush ?? ThemeBrushes.DimGray;
         }
 
         var main = new StackPanel { Orientation = Orientation.Vertical };
@@ -197,7 +198,7 @@ public partial class MainWindow
         {
             Margin = new Thickness(8, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Brushes.DimGray
+            Foreground = ThemeBrushes.DimGray
         };
         strengthRow.Children.Add(strengthBar);
         strengthRow.Children.Add(strengthLabel);
@@ -411,7 +412,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                SetStatus($"Copy failed: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"Copy failed: {ex.Message}", ThemeBrushes.IndianRed);
                 return;
             }
 
@@ -452,7 +453,7 @@ public partial class MainWindow
             if (chkUpper.IsChecked != true && chkLower.IsChecked != true &&
                 chkNumber.IsChecked != true && chkSymbol.IsChecked != true)
             {
-                SetStatus("Select at least one character set.", Brushes.IndianRed);
+                SetStatus("Select at least one character set.", ThemeBrushes.IndianRed);
                 return;
             }
 
@@ -477,7 +478,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                SetStatus(ex.Message, Brushes.IndianRed);
+                SetStatus(ex.Message, ThemeBrushes.IndianRed);
             }
         }
 
@@ -486,7 +487,7 @@ public partial class MainWindow
             if (chkUpper.IsChecked != true && chkLower.IsChecked != true &&
                 chkNumber.IsChecked != true && chkSymbol.IsChecked != true)
             {
-                SetStatus("Select at least one character set.", Brushes.IndianRed);
+                SetStatus("Select at least one character set.", ThemeBrushes.IndianRed);
                 return;
             }
 
@@ -518,7 +519,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                SetStatus(ex.Message, Brushes.IndianRed);
+                SetStatus(ex.Message, ThemeBrushes.IndianRed);
             }
         }
 

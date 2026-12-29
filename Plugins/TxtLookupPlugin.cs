@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using DnsClient;
 using DnsClient.Protocol;
+using Noted.Services;
 
 namespace Noted;
 
@@ -113,7 +114,7 @@ public partial class MainWindow
         var status = new TextBlock
         {
             Margin = new Thickness(0, 10, 0, 0),
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap
         };
 
@@ -143,7 +144,7 @@ public partial class MainWindow
         void SetStatus(string message, Brush? brush = null)
         {
             status.Text = message;
-            status.Foreground = brush ?? Brushes.DimGray;
+            status.Foreground = brush ?? ThemeBrushes.DimGray;
         }
 
         async Task RunLookupAsync()
@@ -152,7 +153,7 @@ public partial class MainWindow
 
             if (!TryNormalizeTxtLookupInput(txtInput.Text, out var queryHost))
             {
-                SetStatus("Enter a valid domain or host.", Brushes.IndianRed);
+                SetStatus("Enter a valid domain or host.", ThemeBrushes.IndianRed);
                 txtOutput.Text = string.Empty;
                 btnLookup.IsEnabled = true;
                 return;
@@ -175,7 +176,7 @@ public partial class MainWindow
                 if (records.Count == 0)
                 {
                     txtOutput.Text = "No TXT records found.";
-                    SetStatus("No TXT records returned.", Brushes.IndianRed);
+                    SetStatus("No TXT records returned.", ThemeBrushes.IndianRed);
                     return;
                 }
 
@@ -185,12 +186,12 @@ public partial class MainWindow
             catch (DnsResponseException ex)
             {
                 txtOutput.Text = string.Empty;
-                SetStatus($"DNS lookup failed: {ex.Code}", Brushes.IndianRed);
+                SetStatus($"DNS lookup failed: {ex.Code}", ThemeBrushes.IndianRed);
             }
             catch (Exception ex)
             {
                 txtOutput.Text = string.Empty;
-                SetStatus($"Lookup failed: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"Lookup failed: {ex.Message}", ThemeBrushes.IndianRed);
             }
             finally
             {

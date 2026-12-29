@@ -10,6 +10,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Noted.Models;
 using Ookii.Dialogs.Wpf;
+using Noted.Services;
 
 namespace Noted;
 
@@ -741,7 +742,7 @@ public partial class MainWindow
             headerStack.Children.Add(new TextBlock
             {
                 Text = hint,
-                Foreground = Brushes.DimGray,
+                Foreground = ThemeBrushes.DimGray,
                 FontSize = 11,
                 Margin = new Thickness(0, 2, 0, 0)
             });
@@ -854,7 +855,7 @@ public partial class MainWindow
             Margin = new Thickness(0, 2, 0, 0),
             Padding = new Thickness(0, 6, 0, 0),
             BorderThickness = new Thickness(0, 1, 0, 0),
-            BorderBrush = Brushes.LightGray,
+            BorderBrush = ThemeBrushes.LightGray,
             Visibility = Visibility.Collapsed
         };
         var resultsTotalsGrid = new Grid();

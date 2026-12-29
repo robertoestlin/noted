@@ -94,7 +94,7 @@ public partial class MainWindow
             root.Children.Add(new TextBlock
             {
                 Text = "No script packs found in " + _scriptPackService.GetSubfolderPath(_backupFolder),
-                Foreground = Brushes.DimGray,
+                Foreground = ThemeBrushes.DimGray,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextWrapping = TextWrapping.Wrap
@@ -144,7 +144,7 @@ public partial class MainWindow
         {
             Width = 4,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            Background = new SolidColorBrush(Color.FromRgb(0xE0, 0xE0, 0xE0))
+            Background = ThemeBrushes.Rgb(0xE0, 0xE0, 0xE0)
         };
         Grid.SetColumn(splitter, 1);
         grid.Children.Add(splitter);
@@ -165,7 +165,7 @@ public partial class MainWindow
 
         var languageBlock = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             FontStyle = FontStyles.Italic,
             Margin = new Thickness(0, 0, 0, 4)
         };
@@ -174,7 +174,7 @@ public partial class MainWindow
 
         var descriptionBlock = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 8)
         };
@@ -207,7 +207,7 @@ public partial class MainWindow
 
         var statusBlock = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 6),
             TextWrapping = TextWrapping.Wrap
         };
@@ -223,7 +223,7 @@ public partial class MainWindow
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             FontFamily = new FontFamily("Consolas, Courier New"),
-            Background = new SolidColorBrush(Color.FromRgb(0xF7, 0xF7, 0xF7))
+            Background = ThemeBrushes.Rgb(0xF7, 0xF7, 0xF7)
         };
         right.Children.Add(bodyBox);
 
@@ -288,12 +288,12 @@ public partial class MainWindow
             {
                 Clipboard.SetText(currentItem.Body ?? string.Empty);
                 statusBlock.Text = "Copied to clipboard.";
-                statusBlock.Foreground = Brushes.SeaGreen;
+                statusBlock.Foreground = ThemeBrushes.SeaGreen;
             }
             catch (Exception ex)
             {
                 statusBlock.Text = "Copy failed: " + ex.Message;
-                statusBlock.Foreground = Brushes.IndianRed;
+                statusBlock.Foreground = ThemeBrushes.IndianRed;
             }
         };
 
@@ -314,12 +314,12 @@ public partial class MainWindow
                 File.WriteAllText(save.FileName, currentItem.Body ?? string.Empty,
                     new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
                 statusBlock.Text = "Saved to " + save.FileName;
-                statusBlock.Foreground = Brushes.SeaGreen;
+                statusBlock.Foreground = ThemeBrushes.SeaGreen;
             }
             catch (Exception ex)
             {
                 statusBlock.Text = "Save failed: " + ex.Message;
-                statusBlock.Foreground = Brushes.IndianRed;
+                statusBlock.Foreground = ThemeBrushes.IndianRed;
             }
         };
 
@@ -444,7 +444,7 @@ public partial class MainWindow
         var listScroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xCC, 0xCC, 0xCC)),
+            BorderBrush = ThemeBrushes.Rgb(0xCC, 0xCC, 0xCC),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(8)
         };
@@ -560,13 +560,13 @@ public partial class MainWindow
 
             if (failures.Count == 0)
             {
-                reportStatus($"Installed {written} script(s) to {folder}", Brushes.SeaGreen);
+                reportStatus($"Installed {written} script(s) to {folder}", ThemeBrushes.SeaGreen);
             }
             else
             {
                 reportStatus(
                     $"Installed {written} of {plan.Count}; {failures.Count} failed. First error: {failures[0]}",
-                    Brushes.IndianRed);
+                    ThemeBrushes.IndianRed);
             }
         };
 
@@ -600,7 +600,7 @@ public partial class MainWindow
         {
             Width = 24,
             Height = 1,
-            Background = Brushes.Gray,
+            Background = ThemeBrushes.Gray,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(8, 0, 8, 0)
         };
@@ -611,7 +611,7 @@ public partial class MainWindow
         {
             Text = tagline,
             TextTrimming = TextTrimming.CharacterEllipsis,
-            Foreground = Brushes.DimGray
+            Foreground = ThemeBrushes.DimGray
         };
         Grid.SetColumn(taglineBlock, 2);
         row.Children.Add(taglineBlock);

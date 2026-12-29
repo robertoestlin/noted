@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Noted.Services;
 
 namespace Noted;
 
@@ -114,7 +115,7 @@ public partial class MainWindow
         var bottom = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
         var status = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 8),
             TextWrapping = TextWrapping.Wrap
         };
@@ -138,7 +139,7 @@ public partial class MainWindow
         void SetStatus(string message, Brush? brush = null)
         {
             status.Text = message;
-            status.Foreground = brush ?? Brushes.DimGray;
+            status.Foreground = brush ?? ThemeBrushes.DimGray;
         }
 
         static TextBlock Label(string text, Thickness? margin = null) => new()
@@ -166,7 +167,7 @@ public partial class MainWindow
         var intro = new TextBlock
         {
             Text = "Convert between CIDR, subnet mask, and IPv4 network ranges.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 10)
         };
         panel.Children.Add(intro);
@@ -278,7 +279,7 @@ public partial class MainWindow
         var txtRangeResult = new TextBlock
         {
             Text = "Uses the CIDR input above.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 0, 0, 4)
         };
@@ -329,7 +330,7 @@ public partial class MainWindow
             if (!TryParseCidr(txtCidrIn.Text, out var ip, out var prefixLength))
             {
                 if (updateStatusOnFailure)
-                    SetStatus("Enter a valid CIDR like 10.0.2.15/24.", Brushes.IndianRed);
+                    SetStatus("Enter a valid CIDR like 10.0.2.15/24.", ThemeBrushes.IndianRed);
                 return false;
             }
 
@@ -352,13 +353,13 @@ public partial class MainWindow
         {
             if (!TryParseIpv4(txtIpIn.Text, out var ip))
             {
-                SetStatus("Enter a valid IPv4 address.", Brushes.IndianRed);
+                SetStatus("Enter a valid IPv4 address.", ThemeBrushes.IndianRed);
                 return;
             }
 
             if (!TryParsePrefixOrMask(txtMaskOrPrefixIn.Text, out var prefixLength))
             {
-                SetStatus("Enter a valid prefix length (0-32) or contiguous subnet mask.", Brushes.IndianRed);
+                SetStatus("Enter a valid prefix length (0-32) or contiguous subnet mask.", ThemeBrushes.IndianRed);
                 return;
             }
 
@@ -378,16 +379,16 @@ public partial class MainWindow
             if (!TryParseCidr(cidrText, out var cidrIp, out var prefixLength))
             {
                 txtRangeResult.Text = "Invalid CIDR range.";
-                txtRangeResult.Foreground = Brushes.IndianRed;
-                SetStatus("Enter a valid CIDR in the input above.", Brushes.IndianRed);
+                txtRangeResult.Foreground = ThemeBrushes.IndianRed;
+                SetStatus("Enter a valid CIDR in the input above.", ThemeBrushes.IndianRed);
                 return;
             }
 
             if (!TryParseIpv4(txtRangeIpIn.Text, out var testIp))
             {
                 txtRangeResult.Text = "Invalid IPv4 address.";
-                txtRangeResult.Foreground = Brushes.IndianRed;
-                SetStatus("Enter a valid IPv4 address to test.", Brushes.IndianRed);
+                txtRangeResult.Foreground = ThemeBrushes.IndianRed;
+                SetStatus("Enter a valid IPv4 address to test.", ThemeBrushes.IndianRed);
                 return;
             }
 
@@ -399,8 +400,8 @@ public partial class MainWindow
                 ? "In range"
                 : "Not in range";
             txtRangeResult.Foreground = isInRange
-                ? Brushes.ForestGreen
-                : Brushes.IndianRed;
+                ? ThemeBrushes.ForestGreen
+                : ThemeBrushes.IndianRed;
             SetStatus("CIDR membership checked.");
         };
 

@@ -4,6 +4,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Noted.Services;
 
 namespace Noted;
 
@@ -277,7 +278,7 @@ public partial class MainWindow
         var bottom = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
         var status = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 8),
             TextWrapping = TextWrapping.Wrap
         };
@@ -308,7 +309,7 @@ public partial class MainWindow
         void SetStatus(string message, Brush? brush = null)
         {
             status.Text = message;
-            status.Foreground = brush ?? Brushes.DimGray;
+            status.Foreground = brush ?? ThemeBrushes.DimGray;
         }
 
         static TextBlock Label(string text) => new()
@@ -347,14 +348,14 @@ public partial class MainWindow
         panel.Children.Add(new TextBlock
         {
             Text = "Paste UTC ISO-8601 (with or without offset) or Linux/Unix time. Output is local time with timezone and formatted value.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 10),
             TextWrapping = TextWrapping.Wrap
         });
         panel.Children.Add(new TextBlock
         {
             Text = "Examples: 2026-04-11T10:13:40Z, 2026-04-11T12:13:40+02:00, 2026-04-11 10:13:40, 1775902420, 1775902420000.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 10),
             TextWrapping = TextWrapping.Wrap
         });
@@ -453,7 +454,7 @@ public partial class MainWindow
 
                 if (!TryParseIso8601Utc(raw, out var utc))
                 {
-                    SetStatus("Invalid ISO-8601 input. Try values like 2026-04-11T10:13:40Z.", Brushes.IndianRed);
+                    SetStatus("Invalid ISO-8601 input. Try values like 2026-04-11T10:13:40Z.", ThemeBrushes.IndianRed);
                     return;
                 }
 
@@ -462,7 +463,7 @@ public partial class MainWindow
             catch (Exception ex)
             {
                 ClearOutput();
-                SetStatus($"ISO conversion failed: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"ISO conversion failed: {ex.Message}", ThemeBrushes.IndianRed);
             }
             finally
             {
@@ -488,7 +489,7 @@ public partial class MainWindow
 
                 if (!TryParseUnixTime(raw, out var utc))
                 {
-                    SetStatus("Invalid Unix time input. Use seconds, milliseconds, or fractional seconds.", Brushes.IndianRed);
+                    SetStatus("Invalid Unix time input. Use seconds, milliseconds, or fractional seconds.", ThemeBrushes.IndianRed);
                     return;
                 }
 
@@ -497,7 +498,7 @@ public partial class MainWindow
             catch (Exception ex)
             {
                 ClearOutput();
-                SetStatus($"Unix conversion failed: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"Unix conversion failed: {ex.Message}", ThemeBrushes.IndianRed);
             }
             finally
             {
@@ -516,7 +517,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                SetStatus($"Could not open world time map: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"Could not open world time map: {ex.Message}", ThemeBrushes.IndianRed);
             }
         };
         btnClose.Click += (_, _) => dlg.Close();
@@ -528,7 +529,7 @@ public partial class MainWindow
         catch (Exception ex)
         {
             ClearOutput();
-            SetStatus($"Could not initialize time conversion: {ex.Message}", Brushes.IndianRed);
+            SetStatus($"Could not initialize time conversion: {ex.Message}", ThemeBrushes.IndianRed);
         }
         dlg.Content = root;
         dlg.ShowDialog();

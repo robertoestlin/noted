@@ -1462,8 +1462,12 @@ internal sealed class DrawingColorPickerWindow : Window
     private double _selS;
     private double _selV;
 
-    public DrawingColorPickerWindow(string? initialHex)
+    /// <param name="keepLight">Drawing is always light; other tools pass <c>false</c> to follow the theme.</param>
+    public DrawingColorPickerWindow(string? initialHex, bool keepLight = true)
     {
+        if (keepLight)
+            AppTheme.KeepLight(this);
+        var labelBrush = keepLight ? Brushes.DimGray : ThemeBrushes.DimGray;
         Title = "Color picker";
         Width = 340;
         Height = 380;
@@ -1481,7 +1485,7 @@ internal sealed class DrawingColorPickerWindow : Window
         form.Children.Add(new TextBlock
         {
             Text = "Click the field to choose hue and saturation. Use the strip for brightness.",
-            Foreground = Brushes.DimGray,
+            Foreground = labelBrush,
             FontSize = 11,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 10),
@@ -1552,7 +1556,7 @@ internal sealed class DrawingColorPickerWindow : Window
         pickerRow.Children.Add(_stripGrid);
         form.Children.Add(pickerRow);
 
-        form.Children.Add(new TextBlock { Text = "Hex", FontWeight = FontWeights.SemiBold, Foreground = Brushes.DimGray, Margin = new Thickness(0, 4, 0, 4) });
+        form.Children.Add(new TextBlock { Text = "Hex", FontWeight = FontWeights.SemiBold, Foreground = labelBrush, Margin = new Thickness(0, 4, 0, 4) });
         _hex = new TextBox { Margin = new Thickness(0, 0, 0, 0) };
         form.Children.Add(_hex);
 
@@ -1708,6 +1712,7 @@ internal sealed class DrawingNamedColorsWindow : Window
 
     public DrawingNamedColorsWindow()
     {
+        AppTheme.KeepLight(this);
         Title = "Custom colors";
         Width = 420;
         Height = 420;
@@ -1777,6 +1782,7 @@ internal sealed class DrawingNamedColorsWindow : Window
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             ResizeMode = ResizeMode.NoResize,
         };
+        AppTheme.KeepLight(nameDlg);
         var sp = new StackPanel { Margin = new Thickness(14) };
         sp.Children.Add(new TextBlock { Text = "Display name", Foreground = Brushes.DimGray, Margin = new Thickness(0, 0, 0, 4) });
         var nameBox = new TextBox { Text = existing?.Name ?? "", Margin = new Thickness(0, 0, 0, 12) };
@@ -2315,6 +2321,7 @@ internal sealed partial class DrawingWindow : Window
         DrawingWorkspaceDto? initialWorkspace, DrawingEditContext? editContext,
         DrawingInsertTarget? insertTarget = null, string? choicesTabId = null, bool headless = false)
     {
+        AppTheme.KeepLight(this);
         _host = host;
         _editContext = editContext;
         _insertTarget = insertTarget;
@@ -2832,6 +2839,7 @@ internal sealed partial class DrawingWindow : Window
             ResizeMode = ResizeMode.NoResize,
             ShowInTaskbar = false,
         };
+        AppTheme.KeepLight(dlg);
 
         var root = new StackPanel { Margin = new Thickness(16) };
         root.Children.Add(new TextBlock
@@ -8691,6 +8699,7 @@ internal sealed class ThemeSettingsWindow : Window
 
     public ThemeSettingsWindow(List<DrawingTheme> existing, DrawingDefaultSizes globalDefaultSizes)
     {
+        AppTheme.KeepLight(this);
         _globalDefaultSizes = globalDefaultSizes.Clone();
         Themes = existing.Select(t => t.Clone()).ToList();
         Title = "Drawing Themes";

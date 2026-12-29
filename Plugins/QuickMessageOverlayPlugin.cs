@@ -12,6 +12,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using Noted.Models;
+using Noted.Services;
 
 namespace Noted;
 
@@ -317,7 +318,7 @@ public partial class MainWindow
         {
             Text = "Click a message button to show it full-screen",
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Brushes.DimGray
+            Foreground = ThemeBrushes.DimGray
         };
         header.Children.Add(title);
         var btnMessageSettings = new Button
@@ -580,7 +581,7 @@ public partial class MainWindow
                 messagesWrap.Children.Add(new TextBlock
                 {
                     Text = "No preset messages. Use the settings icon to add some.",
-                    Foreground = Brushes.IndianRed
+                    Foreground = ThemeBrushes.IndianRed
                 });
             }
 
@@ -880,7 +881,7 @@ public partial class MainWindow
         var lblGnomeHint = new TextBlock
         {
             Text = "0 = never, 100 = certain. Sets how likely it is a tiny gnome peeks behind a letter within 5 minutes.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 6, 0, 0),
             TextWrapping = TextWrapping.Wrap
         };

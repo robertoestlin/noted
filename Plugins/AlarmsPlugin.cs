@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Noted.Models;
+using Noted.Services;
 
 namespace Noted;
 
@@ -209,7 +210,7 @@ public partial class MainWindow
             MinHeight = 180,
             Width = 430,
             Height = 230,
-            Background = Brushes.White
+            Background = ThemeBrushes.White
         };
 
         if (_alarmPopupLeft is double popupLeft
@@ -255,8 +256,8 @@ public partial class MainWindow
         {
             Margin = new Thickness(14, 14, 14, 8),
             Padding = new Thickness(12),
-            Background = new SolidColorBrush(Color.FromRgb(248, 250, 255)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(220, 228, 244)),
+            Background = ThemeBrushes.Rgb(248, 250, 255),
+            BorderBrush = ThemeBrushes.Rgb(220, 228, 244),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Child = new TextBlock
@@ -265,7 +266,7 @@ public partial class MainWindow
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 22,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(25, 36, 58)),
+                Foreground = ThemeBrushes.Rgb(25, 36, 58),
                 VerticalAlignment = VerticalAlignment.Center
             }
         };
@@ -475,8 +476,8 @@ public partial class MainWindow
         {
             Margin = new Thickness(0, 0, 0, 10),
             Padding = new Thickness(10, 8, 10, 8),
-            Background = new SolidColorBrush(Color.FromRgb(248, 250, 255)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(220, 228, 244)),
+            Background = ThemeBrushes.Rgb(248, 250, 255),
+            BorderBrush = ThemeBrushes.Rgb(220, 228, 244),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             IsEnabled = workingPluginAlarmsEnabled
@@ -496,7 +497,7 @@ public partial class MainWindow
         var txtSnoozeStatus = new TextBlock
         {
             Margin = new Thickness(0, 6, 0, 0),
-            Foreground = Brushes.DimGray
+            Foreground = ThemeBrushes.DimGray
         };
         void UpdateBottomSnoozeStatusPreview()
         {
@@ -669,7 +670,7 @@ public partial class MainWindow
         rightPanel.Children.Add(new TextBlock
         {
             Text = "Up to 10 times. Use + to add and - to remove.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 8)
         });
 
@@ -841,7 +842,7 @@ public partial class MainWindow
                 timesPanel.Children.Add(new TextBlock
                 {
                     Text = "No times yet. Click + to add one.",
-                    Foreground = Brushes.IndianRed
+                    Foreground = ThemeBrushes.IndianRed
                 });
             }
         }

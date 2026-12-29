@@ -10,6 +10,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Noted.Models;
 using Ookii.Dialogs.Wpf;
+using Noted.Services;
 
 namespace Noted;
 
@@ -410,7 +411,7 @@ public partial class MainWindow
         var footer = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
         var status = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 8),
             TextWrapping = TextWrapping.Wrap
         };
@@ -568,7 +569,7 @@ public partial class MainWindow
         void SetStatus(string message, Brush? brush = null)
         {
             status.Text = message;
-            status.Foreground = brush ?? Brushes.DimGray;
+            status.Foreground = brush ?? ThemeBrushes.DimGray;
         }
 
         void RenderResults(SearchFilesHistoryEntry entry)
@@ -672,7 +673,7 @@ public partial class MainWindow
             var txtSettingsHelp = new TextBlock
             {
                 Text = "This controls how many history entries are saved.",
-                Foreground = Brushes.DimGray,
+                Foreground = ThemeBrushes.DimGray,
                 TextWrapping = TextWrapping.Wrap
             };
             Grid.SetRow(txtSettingsHelp, 1);
@@ -734,7 +735,7 @@ public partial class MainWindow
 
             if (rawFolder.Length == 0)
             {
-                SetStatus("Choose a folder first.", Brushes.IndianRed);
+                SetStatus("Choose a folder first.", ThemeBrushes.IndianRed);
                 txtFolder.Focus();
                 return;
             }
@@ -746,21 +747,21 @@ public partial class MainWindow
             }
             catch
             {
-                SetStatus("Folder path is not valid.", Brushes.IndianRed);
+                SetStatus("Folder path is not valid.", ThemeBrushes.IndianRed);
                 txtFolder.Focus();
                 return;
             }
 
             if (!Directory.Exists(fullFolderPath))
             {
-                SetStatus("Folder does not exist.", Brushes.IndianRed);
+                SetStatus("Folder does not exist.", ThemeBrushes.IndianRed);
                 txtFolder.Focus();
                 return;
             }
 
             if (searchText.Length == 0)
             {
-                SetStatus("Enter a search string.", Brushes.IndianRed);
+                SetStatus("Enter a search string.", ThemeBrushes.IndianRed);
                 txtSearch.Focus();
                 return;
             }
@@ -790,7 +791,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                SetStatus($"Search failed: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"Search failed: {ex.Message}", ThemeBrushes.IndianRed);
             }
             finally
             {

@@ -17,6 +17,7 @@ using ICSharpCode.AvalonEdit.Rendering;
 using ICSharpCode.AvalonEdit.Utils;
 using Noted.Models;
 using System.Windows.Input;
+using Noted.Services;
 
 namespace Noted;
 
@@ -1965,7 +1966,7 @@ public partial class MainWindow
             {
                 Text = "Corrupted spreadsheet",
                 FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(0xB4, 0x28, 0x28)),
+                Foreground = ThemeBrushes.Rgb(0xB4, 0x28, 0x28),
                 VerticalAlignment = VerticalAlignment.Center,
             };
             return new InlineObjectElement(docLine.Length, tb);
@@ -2082,12 +2083,7 @@ public partial class MainWindow
         public SpreadsheetChromeBackgroundRenderer(Func<TextView, bool> chromeActive)
             => _chromeActive = chromeActive;
 
-        private static SolidColorBrush ChromeBrush(Color c)
-        {
-            var b = new SolidColorBrush(c);
-            b.Freeze();
-            return b;
-        }
+        private static SolidColorBrush ChromeBrush(Color c) => ThemeBrushes.For(c);
 
         public KnownLayer Layer => KnownLayer.Background;
 
@@ -2469,14 +2465,7 @@ public partial class MainWindow
         public SpreadsheetGridLineRenderer(Func<TextView, bool> chromeActive)
             => _chromeActive = chromeActive;
 
-        private static Pen MakePen(Color c, double thickness)
-        {
-            var brush = new SolidColorBrush(c);
-            brush.Freeze();
-            var pen = new Pen(brush, thickness);
-            pen.Freeze();
-            return pen;
-        }
+        private static Pen MakePen(Color c, double thickness) => ThemeBrushes.Pen(c, thickness);
 
         public KnownLayer Layer => KnownLayer.Background;
 
@@ -2558,12 +2547,7 @@ public partial class MainWindow
         public SpreadsheetSeparatorColorTransformer(Func<TextView, bool> chromeActive)
             => _chromeActive = chromeActive;
 
-        private static Brush MakeBrush(Color c)
-        {
-            var b = new SolidColorBrush(c);
-            b.Freeze();
-            return b;
-        }
+        private static Brush MakeBrush(Color c) => ThemeBrushes.For(c);
 
         protected override void ColorizeLine(DocumentLine line)
         {
@@ -2720,12 +2704,7 @@ public partial class MainWindow
         public SpreadsheetDataNumberTransformer(Func<TextView, bool> chromeActive)
             => _chromeActive = chromeActive;
 
-        private static Brush MakeBrush(Color c)
-        {
-            var b = new SolidColorBrush(c);
-            b.Freeze();
-            return b;
-        }
+        private static Brush MakeBrush(Color c) => ThemeBrushes.For(c);
 
         protected override void ColorizeLine(DocumentLine line)
         {

@@ -146,7 +146,7 @@ public partial class MainWindow
         {
             IsReadOnly = true,
             Margin = new Thickness(0, 4, 0, 10),
-            Background = Brushes.WhiteSmoke
+            Background = ThemeBrushes.WhiteSmoke
         };
         backupPanel.Children.Add(txtImageFolder);
 
@@ -238,7 +238,7 @@ public partial class MainWindow
         var txtLastCloudCopy = new TextBlock
         {
             Text = $"Last cloud copy: {FormatCloudCopyTimestamp(_lastCloudSaveUtc)}",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 6)
         };
         backupPanel.Children.Add(txtLastCloudCopy);
@@ -339,7 +339,7 @@ public partial class MainWindow
         {
             Text = "Keep your tabs in sync with a folder you pick—Dropbox, OneDrive, a network drive, or any path that your system syncs. Noted writes each tab as a .txt file and can bring changes from that folder back into the app when you enable pull below.",
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 12)
         });
 
@@ -409,7 +409,7 @@ public partial class MainWindow
         var txtLastPlainTabsFolderSync = new TextBlock
         {
             Text = $"Last plain text folder sync: {FormatCloudCopyTimestamp(_lastPlainTabsFolderSyncDisplayUtc)}",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 6)
         };
         _settingsPlainTabsFolderSyncLabel = txtLastPlainTabsFolderSync;
@@ -505,7 +505,7 @@ public partial class MainWindow
         {
             Text = "Heartbeat writes periodic uptime markers to the backup folder (uptime-heartbeat-YYYY-MM.log). You can write from Noted, from the standalone Heartbeat app, or both.",
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 12)
         });
         var chkWriteUptimeHeartbeatInNoted = new CheckBox
@@ -624,6 +624,21 @@ public partial class MainWindow
             "#FFFFB3BA"
         ];
 
+        // Chosen themes are shown at once and undone when the dialog is cancelled.
+        var themeRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12, 12, 12, 0) };
+        themeRow.Children.Add(new TextBlock { Text = "Theme:", Width = 220, VerticalAlignment = VerticalAlignment.Center });
+        var cmbTheme = new ComboBox { Width = 160 };
+        cmbTheme.Items.Add(AppTheme.Light);
+        cmbTheme.Items.Add(AppTheme.Dark);
+        cmbTheme.SelectedItem = _theme;
+        themeRow.Children.Add(cmbTheme);
+        Action refreshColorPreviews = () => { };
+        cmbTheme.SelectionChanged += (_, _) =>
+        {
+            AppTheme.Apply(cmbTheme.SelectedItem as string);
+            refreshColorPreviews();
+        };
+
         (ComboBox combo, Border preview) CreateColorPicker(Color initial)
         {
             var combo = new ComboBox { IsEditable = true, Margin = new Thickness(0, 0, 8, 8) };
@@ -635,7 +650,7 @@ public partial class MainWindow
             {
                 Width = 54,
                 Height = 22,
-                BorderBrush = Brushes.Gray,
+                BorderBrush = ThemeBrushes.Gray,
                 BorderThickness = new Thickness(1),
                 Margin = new Thickness(0, 0, 0, 8)
             };
@@ -643,11 +658,12 @@ public partial class MainWindow
             void RefreshPreview()
             {
                 if (TryParseColor(combo.Text, out var color))
-                    preview.Background = new SolidColorBrush(color);
+                    preview.Background = new SolidColorBrush(AppTheme.AdaptBackground(color));
             }
 
             combo.LostFocus += (_, _) => RefreshPreview();
             combo.SelectionChanged += (_, _) => RefreshPreview();
+            refreshColorPreviews += RefreshPreview;
             RefreshPreview();
             return (combo, preview);
         }
@@ -708,10 +724,20 @@ public partial class MainWindow
         Grid.SetColumn(selectedCriticalHighlightedLinePreview, 2);
         colorsPanel.Children.Add(selectedCriticalHighlightedLinePreview);
 
+        var colorsContent = new StackPanel();
+        colorsContent.Children.Add(themeRow);
+        colorsContent.Children.Add(colorsPanel);
+        colorsContent.Children.Add(new TextBlock
+        {
+            Text = "The dark theme shows light line colors in a darker shade, so the text stays readable.",
+            Foreground = ThemeBrushes.DimGray,
+            Margin = new Thickness(12, 0, 12, 12),
+            TextWrapping = TextWrapping.Wrap
+        });
         tabControl.Items.Add(new TabItem
         {
             Header = "Colors",
-            Content = new ScrollViewer { Content = colorsPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
+            Content = new ScrollViewer { Content = colorsContent, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
         });
 
         var shortkeysPanel = new StackPanel { Margin = new Thickness(12) };
@@ -768,19 +794,19 @@ public partial class MainWindow
         shortkeysPanel.Children.Add(new TextBlock
         {
             Text = "Ctrl+Shift+T reopens the most recently closed tab.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 4)
         });
         shortkeysPanel.Children.Add(new TextBlock
         {
             Text = "Ctrl+S does not save your work.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 4)
         });
         shortkeysPanel.Children.Add(new TextBlock
         {
             Text = "Ctrl+MouseWheel zooms the editor for this session (saved font size is unchanged).",
-            Foreground = Brushes.DimGray
+            Foreground = ThemeBrushes.DimGray
         });
         tabControl.Items.Add(new TabItem
         {
@@ -822,7 +848,7 @@ public partial class MainWindow
         viewPanel.Children.Add(new TextBlock
         {
             Text = "Applies to the Useful menu, hyperlinks in notes (Ctrl+click), and plugins that open web links.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 10),
             TextWrapping = TextWrapping.Wrap
         });
@@ -884,7 +910,7 @@ public partial class MainWindow
         viewPanel.Children.Add(new TextBlock
         {
             Text = "Visual wrapping only changes display. File content and line numbers stay unchanged.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 10)
         });
         viewPanel.Children.Add(new TextBlock
@@ -922,12 +948,12 @@ public partial class MainWindow
         viewPanel.Children.Add(cmbBulletStyle);
         var bulletPreviewBorder = new Border
         {
-            BorderBrush = Brushes.Gainsboro,
+            BorderBrush = ThemeBrushes.Gainsboro,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4),
             Padding = new Thickness(8),
             Margin = new Thickness(0, 0, 0, 6),
-            Background = Brushes.WhiteSmoke
+            Background = ThemeBrushes.WhiteSmoke
         };
         var bulletPreviewStack = new StackPanel();
         bulletPreviewBorder.Child = bulletPreviewStack;
@@ -935,17 +961,14 @@ public partial class MainWindow
         viewPanel.Children.Add(new TextBlock
         {
             Text = "Bullet style is only used when bullet symbol rendering is enabled.",
-            Foreground = Brushes.DimGray
+            Foreground = ThemeBrushes.DimGray
         });
 
         static FrameworkElement BuildBulletMarker(FancyBulletStyle style)
         {
             const double markerSize = 8;
-            var color = SystemColors.ControlTextColor;
-            var brush = new SolidColorBrush(color);
-            var strokeBrush = new SolidColorBrush(color);
-            brush.Freeze();
-            strokeBrush.Freeze();
+            var brush = ThemeBrushes.For(SystemColors.ControlTextColor);
+            var strokeBrush = brush;
 
             return style switch
             {
@@ -1292,7 +1315,7 @@ public partial class MainWindow
                 FontSize = 18,
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Foreground = new SolidColorBrush(Color.FromRgb(0x57, 0x60, 0x6A))
+                Foreground = ThemeBrushes.Rgb(0x57, 0x60, 0x6A)
             }
         };
         DockPanel.SetDock(btnTaskPanelLayout, Dock.Right);
@@ -1775,7 +1798,7 @@ public partial class MainWindow
         {
             Text = "Default sizes for new rectangles, circles and diamonds. While you drag a shape out, width and height gently snap to these values when you are within the snap threshold. Individual theme variants can override these defaults under Drawing themes → Custom size.",
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 12),
         });
         var drawingGrid = new Grid { Margin = new Thickness(0, 0, 0, 4) };
@@ -1837,7 +1860,7 @@ public partial class MainWindow
         {
             Text = $"Stored in {DrawingDefaultSizesStore.FileName} (in the backup folder).",
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Brushes.Gray,
+            Foreground = ThemeBrushes.Gray,
             FontSize = 11,
             Margin = new Thickness(0, 4, 0, 0),
         });
@@ -2318,6 +2341,7 @@ public partial class MainWindow
                 _shortcutGoToLine = shortcutGoToLine;
                 _shortcutGoToTab = shortcutGoToTab;
                 _shortcutMidiPlayer = shortcutMidiPlayer;
+                _theme = AppTheme.Normalize(cmbTheme.SelectedItem as string);
                 _selectedLineColor = selectedLineColor;
                 _highlightedLineColor = highlightedLineColor;
                 _selectedHighlightedLineColor = selectedHighlightedLineColor;
@@ -2406,6 +2430,7 @@ public partial class MainWindow
         dlg.ShowDialog();
         if (!viewPreviewCommitted)
         {
+            AppTheme.Apply(_theme);
             _fancyBulletsEnabled = originalFancyBulletsEnabled;
             _wrapLongLinesVisually = originalWrapLongLinesVisually;
             _visualLineWrapColumn = originalVisualLineWrapColumn;

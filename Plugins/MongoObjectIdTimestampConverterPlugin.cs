@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using Noted.Services;
 
 namespace Noted;
 
@@ -75,7 +76,7 @@ public partial class MainWindow
         var bottom = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
         var status = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 8),
             TextWrapping = TextWrapping.Wrap
         };
@@ -108,7 +109,7 @@ public partial class MainWindow
         void SetStatus(string message, Brush? brush = null)
         {
             status.Text = message;
-            status.Foreground = brush ?? Brushes.DimGray;
+            status.Foreground = brush ?? ThemeBrushes.DimGray;
         }
 
         static TextBlock Label(string text) => new()
@@ -129,7 +130,7 @@ public partial class MainWindow
         panel.Children.Add(new TextBlock
         {
             Text = "Edit ObjectId or any date/time field. Values sync both ways, and invalid combinations mark ObjectId as invalid. Note: ObjectId timestamp precision is 1 second.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 10)
         });
@@ -230,7 +231,7 @@ public partial class MainWindow
         var txtLayoutHint = new TextBlock
         {
             Text = "12 bytes total: 4-byte timestamp, 3-byte machine identifier, 2-byte process id, 3-byte counter.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 6)
         };
@@ -247,10 +248,10 @@ public partial class MainWindow
         var runMachine = new Run("000000");
         var runProcess = new Run("0000");
         var runCounter = new Run("000000");
-        runTimestamp.Foreground = Brushes.SteelBlue;
-        runMachine.Foreground = Brushes.SeaGreen;
-        runProcess.Foreground = Brushes.DarkGoldenrod;
-        runCounter.Foreground = Brushes.IndianRed;
+        runTimestamp.Foreground = ThemeBrushes.SteelBlue;
+        runMachine.Foreground = ThemeBrushes.SeaGreen;
+        runProcess.Foreground = ThemeBrushes.DarkGoldenrod;
+        runCounter.Foreground = ThemeBrushes.IndianRed;
         txtObjectIdColored.Inlines.Add(runTimestamp);
         txtObjectIdColored.Inlines.Add(new Run(" "));
         txtObjectIdColored.Inlines.Add(runMachine);
@@ -275,14 +276,14 @@ public partial class MainWindow
                 FontFamily = new FontFamily("Consolas, Courier New"),
                 Margin = new Thickness(0, 0, 8, 0),
                 Background = background,
-                BorderBrush = Brushes.Gray
+                BorderBrush = ThemeBrushes.Gray
             };
         }
 
-        var txtPartTimestamp = MakePartBox(new SolidColorBrush(Color.FromRgb(224, 238, 255)));
-        var txtPartMachine = MakePartBox(new SolidColorBrush(Color.FromRgb(226, 246, 231)));
-        var txtPartProcess = MakePartBox(new SolidColorBrush(Color.FromRgb(255, 244, 212)));
-        var txtPartCounter = MakePartBox(new SolidColorBrush(Color.FromRgb(255, 226, 226)));
+        var txtPartTimestamp = MakePartBox(ThemeBrushes.Rgb(224, 238, 255));
+        var txtPartMachine = MakePartBox(ThemeBrushes.Rgb(226, 246, 231));
+        var txtPartProcess = MakePartBox(ThemeBrushes.Rgb(255, 244, 212));
+        var txtPartCounter = MakePartBox(ThemeBrushes.Rgb(255, 226, 226));
         txtPartCounter.Margin = new Thickness(0);
 
         Grid.SetColumn(txtPartTimestamp, 0);
@@ -303,7 +304,7 @@ public partial class MainWindow
                 + "12 bytes x 2 hex chars = 24 characters",
             FontFamily = new FontFamily("Consolas, Courier New"),
             FontSize = 12,
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 4)
         });
@@ -417,7 +418,7 @@ public partial class MainWindow
             txtCalculationReverse.Text =
                 "new Date(parseInt(objectId.substring(0, 8), 16) * 1000)\n"
                 + "Cannot derive valid date from current ObjectId.";
-            SetStatus(message, Brushes.IndianRed);
+            SetStatus(message, ThemeBrushes.IndianRed);
         }
 
         void UpdateCalculationDetails(DateTimeOffset utc, long unixTimestamp, string objectId, string suffix)
@@ -499,14 +500,14 @@ public partial class MainWindow
                 if (!TryNormalizeMongoObjectId(sourceTrimmed, out var objectId))
                 {
                     ClearOutput();
-                    SetStatus("Invalid ObjectId. Use 24 hex chars or ObjectId(\"24-hex\").", Brushes.IndianRed);
+                    SetStatus("Invalid ObjectId. Use 24 hex chars or ObjectId(\"24-hex\").", ThemeBrushes.IndianRed);
                     return;
                 }
 
                 if (!TryGetUtcFromObjectId(objectId, out _, out var unixTimestamp))
                 {
                     ClearOutput();
-                    SetStatus("Failed to parse ObjectId timestamp.", Brushes.IndianRed);
+                    SetStatus("Failed to parse ObjectId timestamp.", ThemeBrushes.IndianRed);
                     return;
                 }
 

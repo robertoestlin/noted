@@ -81,6 +81,7 @@ public partial class MainWindow
             ShortcutGoToTab = _shortcutGoToTab,
             ShortcutMidiPlayer = _shortcutMidiPlayer,
             MidiPlayerVolumePercent = _midiPlayerVolumePercent,
+            Theme = _theme,
             SelectedLineColor = ColorToHex(_selectedLineColor),
             HighlightedLineColor = ColorToHex(_highlightedLineColor),
             SelectedHighlightedLineColor = ColorToHex(_selectedHighlightedLineColor),
@@ -1133,6 +1134,7 @@ public partial class MainWindow
         _lastPlainTabsFolderSyncDisplayUtc = DateTime.MinValue;
         _cloudSyncTabsPlainTextInstreamEnabled = false;
         _cloudSyncTabsPlainTextInFolder = string.Empty;
+        _theme = AppTheme.Light;
         _selectedLineColor = DefaultSelectedLineColor;
         _highlightedLineColor = DefaultHighlightedLineColor;
         _selectedHighlightedLineColor = DefaultSelectedHighlightedLineColor;
@@ -1532,6 +1534,8 @@ public partial class MainWindow
 
     private void ApplyThemeColorsFromSettings(WindowSettings state)
     {
+        _theme = AppTheme.Normalize(state.Theme);
+        AppTheme.Apply(_theme);
         if (TryParseColor(state.SelectedLineColor, out var selectedLineColor))
             _selectedLineColor = selectedLineColor;
         if (TryParseColor(state.HighlightedLineColor, out var highlightedLineColor))
@@ -2198,7 +2202,7 @@ public partial class MainWindow
         {
             Width = 24,
             Height = 24,
-            BorderBrush = Brushes.Gray,
+            BorderBrush = ThemeBrushes.Gray,
             BorderThickness = new Thickness(1),
             Background = Brushes.Transparent
         };

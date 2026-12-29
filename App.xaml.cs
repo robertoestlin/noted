@@ -18,6 +18,7 @@ public partial class App : Application
             Environment.Exit(1);
         }
 
+        AppTheme.Initialize();
         base.OnStartup(e);
     }
 }

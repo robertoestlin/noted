@@ -490,6 +490,8 @@ public sealed class WindowSettings
     public string ShortcutMidiPlayer { get; set; } = "Ctrl+M";
     /// <summary>0–100; null means default (full).</summary>
     public int? MidiPlayerVolumePercent { get; set; }
+    /// <summary>"Light" or "Dark". Missing in older settings, which means light.</summary>
+    public string? Theme { get; set; }
     public string? SelectedLineColor { get; set; }
     public string? HighlightedLineColor { get; set; }
     public string? SelectedHighlightedLineColor { get; set; }

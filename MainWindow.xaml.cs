@@ -304,16 +304,17 @@ public partial class MainWindow : Window
     private string _shortcutGoToTab = DefaultShortcutGoToTab;
     private string _shortcutMidiPlayer = DefaultShortcutMidiPlayer;
     private int _midiPlayerVolumePercent = DefaultMidiPlayerVolumePercent;
+    private string _theme = AppTheme.Light;
     private Color _selectedLineColor = DefaultSelectedLineColor;
     private Color _highlightedLineColor = DefaultHighlightedLineColor;
     private Color _selectedHighlightedLineColor = DefaultSelectedHighlightedLineColor;
     private Color _criticalHighlightedLineColor = DefaultCriticalHighlightedLineColor;
     private Color _selectedCriticalHighlightedLineColor = DefaultSelectedCriticalHighlightedLineColor;
-    private Brush _selectedLineBrush = CreateFrozenBrush(DefaultSelectedLineColor);
-    private Brush _highlightedLineBrush = CreateFrozenBrush(DefaultHighlightedLineColor);
-    private Brush _selectedHighlightedLineBrush = CreateFrozenBrush(DefaultSelectedHighlightedLineColor);
-    private Brush _criticalHighlightedLineBrush = CreateFrozenBrush(DefaultCriticalHighlightedLineColor);
-    private Brush _selectedCriticalHighlightedLineBrush = CreateFrozenBrush(DefaultSelectedCriticalHighlightedLineColor);
+    private readonly SolidColorBrush _selectedLineBrush = new(DefaultSelectedLineColor);
+    private readonly SolidColorBrush _highlightedLineBrush = new(DefaultHighlightedLineColor);
+    private readonly SolidColorBrush _selectedHighlightedLineBrush = new(DefaultSelectedHighlightedLineColor);
+    private readonly SolidColorBrush _criticalHighlightedLineBrush = new(DefaultCriticalHighlightedLineColor);
+    private readonly SolidColorBrush _selectedCriticalHighlightedLineBrush = new(DefaultSelectedCriticalHighlightedLineColor);
     private bool _isFridayFeelingEnabled = true;
     private bool _fancyBulletsEnabled;
     private bool _wrapLongLinesVisually = true;
@@ -479,7 +480,18 @@ public partial class MainWindow : Window
 
         using var stringReader = new StringReader(jsonXshd);
         using var xmlReader = XmlReader.Create(stringReader);
-        return HighlightingLoader.Load(xmlReader, HighlightingManager.Instance);
+        var definition = HighlightingLoader.Load(xmlReader, HighlightingManager.Instance);
+        foreach (var color in definition.NamedHighlightingColors)
+        {
+            if (color.Foreground?.GetColor(null) is Color light)
+                color.Foreground = new ThemeHighlightingBrush(light);
+        }
+        return definition;
+    }
+
+    private sealed class ThemeHighlightingBrush(Color light) : HighlightingBrush
+    {
+        public override Brush GetBrush(ITextRunConstructionContext? context) => ThemeBrushes.For(light);
     }
 
     private static void EnableJsonSyntaxHighlighting(TextEditor editor)
@@ -513,11 +525,14 @@ public partial class MainWindow : Window
         private readonly Func<FancyBulletStyle> _fancyBulletStyleProvider;
         private readonly Func<bool> _showStyledTagsProvider;
         private readonly Func<bool> _showLineAssignmentsProvider;
-        private static readonly Brush HorizontalRuleSelectedBandBrush = CreateFrozenBrush(Color.FromArgb(96, 198, 235, 255));
-        private static readonly Pen CaretLineBorderPen = CreateFrozenPen(Color.FromArgb(70, 60, 160, 80), 1.5);
-        private static readonly Pen HorizontalRulePen = CreateFrozenPen(Color.FromRgb(184, 193, 204), 1.2);
-        private static readonly Pen HorizontalRuleAccentPen = CreateFrozenPen(Color.FromRgb(229, 233, 240), 0.8);
-        private static readonly Pen HorizontalRuleSelectedPen = CreateFrozenPen(Color.FromRgb(63, 154, 214), 1.8);
+        private static readonly Brush HorizontalRuleSelectedBandBrush = ThemeBrushes.For(Color.FromArgb(96, 198, 235, 255));
+        private static readonly Pen CaretLineBorderPen = ThemeBrushes.Pen(Color.FromArgb(70, 60, 160, 80), 1.5);
+        private static readonly Pen HorizontalRulePen = ThemeBrushes.Pen(Color.FromRgb(184, 193, 204), 1.2);
+        private static readonly Pen HorizontalRuleAccentPen = ThemeBrushes.Pen(Color.FromRgb(229, 233, 240), 0.8);
+        private static readonly Pen HorizontalRuleSelectedPen = ThemeBrushes.Pen(Color.FromRgb(63, 154, 214), 1.8);
+        private static readonly Brush FancyBulletFillBrush = ThemeBrushes.For(SystemColors.ControlTextColor);
+        private static readonly Pen FancyBulletOutlinePen = ThemeBrushes.Pen(SystemColors.ControlTextColor, 1.25);
+        private static readonly Pen FancyBulletDashPen = ThemeBrushes.Pen(SystemColors.ControlTextColor, 1.5);
         private static readonly Brush SmileyFaceBrush = CreateFrozenBrush(Color.FromRgb(255, 213, 79));
         private static readonly Pen SmileyFaceOutlinePen = CreateFrozenPen(Color.FromRgb(191, 142, 43), 1.1);
         private static readonly Brush SmileyFeatureBrush = CreateFrozenBrush(Color.FromRgb(74, 55, 21));
@@ -531,9 +546,9 @@ public partial class MainWindow : Window
         private static readonly Brush SmileyTearBrush = CreateFrozenBrush(Color.FromRgb(76, 182, 255));
         private static readonly Pen SmileyTearPen = CreateFrozenPen(Color.FromRgb(41, 132, 196), 0.85);
         private static readonly Brush TagPillFillBrush = CreateTagPillFillBrush();
-        private static readonly Pen TagPillBorderPen = CreateFrozenPen(Color.FromRgb(92, 148, 206), 1.05);
-        private static readonly Brush TagPillHashBrush = CreateFrozenBrush(Color.FromRgb(88, 118, 158));
-        private static readonly Brush TagPillNameBrush = CreateFrozenBrush(Color.FromRgb(18, 58, 102));
+        private static readonly Pen TagPillBorderPen = ThemeBrushes.Pen(Color.FromRgb(92, 148, 206), 1.05);
+        private static readonly Brush TagPillHashBrush = ThemeBrushes.For(Color.FromRgb(88, 118, 158));
+        private static readonly Brush TagPillNameBrush = ThemeBrushes.For(Color.FromRgb(18, 58, 102));
 
         private static Brush CreateTagPillFillBrush()
         {
@@ -543,10 +558,9 @@ public partial class MainWindow : Window
                 EndPoint = new Point(0, 1),
                 MappingMode = BrushMappingMode.RelativeToBoundingBox
             };
-            brush.GradientStops.Add(new GradientStop(Color.FromRgb(252, 254, 255), 0));
-            brush.GradientStops.Add(new GradientStop(Color.FromRgb(232, 244, 255), 0.45));
-            brush.GradientStops.Add(new GradientStop(Color.FromRgb(214, 232, 252), 1));
-            brush.Freeze();
+            brush.GradientStops.Add(ThemeBrushes.GradientStop(Color.FromRgb(252, 254, 255), 0));
+            brush.GradientStops.Add(ThemeBrushes.GradientStop(Color.FromRgb(232, 244, 255), 0.45));
+            brush.GradientStops.Add(ThemeBrushes.GradientStop(Color.FromRgb(214, 232, 252), 1));
             return brush;
         }
 
@@ -706,10 +720,6 @@ public partial class MainWindow : Window
 
             bool showHorizontalRule = _showHorizontalRuleProvider();
             bool showFancyBullets = _fancyBulletsEnabledProvider();
-            var fancyBulletColor = SystemColors.ControlTextColor;
-            var fancyBulletFillBrush = CreateFrozenBrush(fancyBulletColor);
-            var fancyBulletOutlinePen = CreateFrozenPen(fancyBulletColor, 1.25);
-            var fancyBulletDashPen = CreateFrozenPen(fancyBulletColor, 1.5);
             if (showHorizontalRule || showFancyBullets)
             {
                 foreach (var visualLine in textView.VisualLines)
@@ -772,9 +782,9 @@ public partial class MainWindow : Window
                         centerX,
                         bulletCenterY,
                         radius,
-                        fancyBulletFillBrush,
-                        fancyBulletOutlinePen,
-                        fancyBulletDashPen);
+                        FancyBulletFillBrush,
+                        FancyBulletOutlinePen,
+                        FancyBulletDashPen);
                 }
             }
 
@@ -1311,6 +1321,8 @@ public partial class MainWindow : Window
         if (DataFolder.IsCustom)
             Title = $"Noted TEST - {DataFolder.Current}";
         RunStartupVersionProbeSnapshotAndLog();
+        // Theme brushes change by themselves; the line colors have to be worked out again.
+        AppTheme.Changed += ApplyColorThemeToOpenEditors;
 
         // Routed commands -> our handlers
         CommandBindings.Add(new CommandBinding(ApplicationCommands.New, (_, _) => NewTab()));
@@ -1547,6 +1559,7 @@ public partial class MainWindow : Window
             Padding = new Thickness(4)
         };
         editor.TextArea.TextView.Margin = new Thickness(8, 0, 0, 0);
+        editor.TextArea.TextView.LinkTextForegroundBrush = ThemeBrushes.For(Colors.Blue);
         editor.Options.HighlightCurrentLine = false;
         editor.TextArea.TextView.ElementGenerators.Add(new ImageLineElementGenerator(
             (line, marker) => CreateInlineImageElement(editor, line.LineNumber, marker),
@@ -2111,7 +2124,7 @@ public partial class MainWindow : Window
             Margin = new Thickness(2, 1, 2, 1),
             Padding = new Thickness(2),
             BorderThickness = new Thickness(1),
-            BorderBrush = Brushes.LightGray,
+            BorderBrush = ThemeBrushes.LightGray,
             CornerRadius = new CornerRadius(4),
             Cursor = Cursors.Arrow,
             ToolTip = "Drag lower-right corner to resize image"
@@ -4216,11 +4229,11 @@ public partial class MainWindow : Window
 
     private void ApplyColorThemeToOpenEditors()
     {
-        _selectedLineBrush = CreateFrozenBrush(_selectedLineColor);
-        _highlightedLineBrush = CreateFrozenBrush(_highlightedLineColor);
-        _selectedHighlightedLineBrush = CreateFrozenBrush(_selectedHighlightedLineColor);
-        _criticalHighlightedLineBrush = CreateFrozenBrush(_criticalHighlightedLineColor);
-        _selectedCriticalHighlightedLineBrush = CreateFrozenBrush(_selectedCriticalHighlightedLineColor);
+        _selectedLineBrush.Color = AppTheme.AdaptBackground(_selectedLineColor);
+        _highlightedLineBrush.Color = AppTheme.AdaptBackground(_highlightedLineColor);
+        _selectedHighlightedLineBrush.Color = AppTheme.AdaptBackground(_selectedHighlightedLineColor);
+        _criticalHighlightedLineBrush.Color = AppTheme.AdaptBackground(_criticalHighlightedLineColor);
+        _selectedCriticalHighlightedLineBrush.Color = AppTheme.AdaptBackground(_selectedCriticalHighlightedLineColor);
 
         foreach (var doc in _docs.Values)
         {
@@ -4282,7 +4295,7 @@ public partial class MainWindow : Window
     {
         var background = ShouldUseFridayBackground() && GetFridayBackgroundBrush() is Brush fridayBrush
             ? fridayBrush
-            : Brushes.White;
+            : ThemeBrushes.White;
 
         editor.Background = background;
         editor.TextArea.Background = background;
@@ -5145,7 +5158,7 @@ public partial class MainWindow : Window
             panel.Children.Add(new TextBlock
             {
                 Text = "Created: (unknown)",
-                Foreground = SystemColors.GrayTextBrush
+                Foreground = ThemeBrushes.For(SystemColors.GrayTextColor)
             });
         }
 
@@ -5222,7 +5235,7 @@ public partial class MainWindow : Window
             panel.Children.Add(new TextBlock
             {
                 Text = "Created: (unknown)",
-                Foreground = SystemColors.GrayTextBrush
+                Foreground = ThemeBrushes.For(SystemColors.GrayTextColor)
             });
         }
 
@@ -6088,7 +6101,7 @@ public partial class MainWindow : Window
 
         var status = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 10),
             Text = "Use Find Next to jump between matches."
         };
@@ -6110,10 +6123,10 @@ public partial class MainWindow : Window
         };
         var tabMatchesBorder = new Border
         {
-            BorderBrush = Brushes.Gainsboro,
+            BorderBrush = ThemeBrushes.Gainsboro,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4),
-            Background = Brushes.WhiteSmoke,
+            Background = ThemeBrushes.WhiteSmoke,
             Padding = new Thickness(6),
             Margin = new Thickness(0, 0, 0, 10),
             Visibility = Visibility.Collapsed,
@@ -6252,16 +6265,16 @@ public partial class MainWindow : Window
                 Margin = new Thickness(0, 0, 0, 4),
                 Padding = new Thickness(8, 4, 8, 4),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                Background = Brushes.White,
-                BorderBrush = Brushes.Gainsboro,
+                Background = ThemeBrushes.White,
+                BorderBrush = ThemeBrushes.Gainsboro,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(3),
                 Cursor = Cursors.Hand,
                 Child = content
             };
 
-            row.MouseEnter += (_, _) => row.Background = Brushes.AliceBlue;
-            row.MouseLeave += (_, _) => row.Background = Brushes.White;
+            row.MouseEnter += (_, _) => row.Background = ThemeBrushes.AliceBlue;
+            row.MouseLeave += (_, _) => row.Background = ThemeBrushes.White;
             row.MouseLeftButtonUp += (_, _) => onClick();
             return row;
         }
@@ -6296,7 +6309,7 @@ public partial class MainWindow : Window
                     var nameRow = new TextBlock { TextWrapping = TextWrapping.NoWrap };
                     nameRow.Inlines.Add(new Run(label)
                     {
-                        Foreground = Brushes.DimGray,
+                        Foreground = ThemeBrushes.DimGray,
                         FontWeight = FontWeights.SemiBold
                     });
                     AddUnifiedFindResultRow(nameRow, jump);
@@ -6346,7 +6359,7 @@ public partial class MainWindow : Window
                         var fallbackText = new TextBlock { TextWrapping = TextWrapping.NoWrap };
                         fallbackText.Inlines.Add(new Run($"{targetDoc.DisplayHeader} ({item.Count}): ")
                         {
-                            Foreground = Brushes.DimGray,
+                            Foreground = ThemeBrushes.DimGray,
                             FontWeight = FontWeights.SemiBold
                         });
                         fallbackText.Inlines.Add(new Run("jump to first match"));
@@ -6360,7 +6373,7 @@ public partial class MainWindow : Window
                         var lineText = new TextBlock { TextWrapping = TextWrapping.NoWrap };
                         lineText.Inlines.Add(new Run($"{targetDoc.DisplayHeader} ({item.Count}) - {line.LineNumber}: ")
                         {
-                            Foreground = Brushes.DimGray
+                            Foreground = ThemeBrushes.DimGray
                         });
                         AppendHighlightedLineRuns(lineText.Inlines, line.Text, needle, comparison, wholeWord);
                         int lineOffset = line.FirstOffset;
@@ -6382,7 +6395,7 @@ public partial class MainWindow : Window
                     var nameRow = new TextBlock { TextWrapping = TextWrapping.NoWrap };
                     nameRow.Inlines.Add(new Run(label)
                     {
-                        Foreground = Brushes.DimGray,
+                        Foreground = ThemeBrushes.DimGray,
                         FontWeight = FontWeights.SemiBold
                     });
                     AddUnifiedFindResultRow(nameRow, jump);
@@ -6434,7 +6447,7 @@ public partial class MainWindow : Window
                         var fallbackText = new TextBlock { TextWrapping = TextWrapping.NoWrap };
                         fallbackText.Inlines.Add(new Run($"{header} ({item.Count}): ")
                         {
-                            Foreground = Brushes.DimGray,
+                            Foreground = ThemeBrushes.DimGray,
                             FontWeight = FontWeights.SemiBold
                         });
                         fallbackText.Inlines.Add(new Run("jump to first match"));
@@ -6449,7 +6462,7 @@ public partial class MainWindow : Window
                         var lineText = new TextBlock { TextWrapping = TextWrapping.NoWrap };
                         lineText.Inlines.Add(new Run($"{header} ({item.Count}) - {line.LineNumber}: ")
                         {
-                            Foreground = Brushes.DimGray
+                            Foreground = ThemeBrushes.DimGray
                         });
                         AppendHighlightedLineRuns(lineText.Inlines, line.Text, needle, comparison, wholeWord);
                         int lineOffset = line.FirstOffset;
@@ -6476,7 +6489,7 @@ public partial class MainWindow : Window
                 var nameRow = new TextBlock { TextWrapping = TextWrapping.NoWrap };
                 nameRow.Inlines.Add(new Run($"{tabDocForName.DisplayHeader}: tab title (name)")
                 {
-                    Foreground = Brushes.DimGray,
+                    Foreground = ThemeBrushes.DimGray,
                     FontWeight = FontWeights.SemiBold
                 });
                 AddUnifiedFindResultRow(nameRow, () => JumpToShortTermTabNameMatch(tTab));
@@ -6529,7 +6542,7 @@ public partial class MainWindow : Window
                     var fallbackText = new TextBlock { TextWrapping = TextWrapping.NoWrap };
                     fallbackText.Inlines.Add(new Run($"{targetDoc.DisplayHeader} ({item.Count}): ")
                     {
-                        Foreground = Brushes.DimGray,
+                        Foreground = ThemeBrushes.DimGray,
                         FontWeight = FontWeights.SemiBold
                     });
                     fallbackText.Inlines.Add(new Run("jump to first match"));
@@ -6543,7 +6556,7 @@ public partial class MainWindow : Window
                     var lineText = new TextBlock { TextWrapping = TextWrapping.NoWrap };
                     lineText.Inlines.Add(new Run($"{targetDoc.DisplayHeader} ({item.Count}) - {line.LineNumber}: ")
                     {
-                        Foreground = Brushes.DimGray
+                        Foreground = ThemeBrushes.DimGray
                     });
                     AppendHighlightedLineRuns(lineText.Inlines, line.Text, needle, comparison, wholeWord);
                     int lineOffset = line.FirstOffset;
@@ -7568,7 +7581,7 @@ public partial class MainWindow : Window
             Text = "!",
             FontSize = 24,
             FontWeight = FontWeights.Bold,
-            Foreground = Brushes.DarkGoldenrod,
+            Foreground = ThemeBrushes.DarkGoldenrod,
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 0, 12, 0)
         };

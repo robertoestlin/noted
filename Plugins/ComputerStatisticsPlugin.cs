@@ -64,6 +64,10 @@ public partial class MainWindow
     private static readonly Color ComputerStatisticsAwayColor = Color.FromRgb(0xFF, 0x98, 0x00);
     private static readonly Color ComputerStatisticsOfflineColor = Color.FromRgb(0xE0, 0xE0, 0xE0);
 
+    /// <summary>Offline is light gray to stay in the background, so only that one follows the theme.</summary>
+    private static Brush StatisticsFill(Color color)
+        => color == ComputerStatisticsOfflineColor ? ThemeBrushes.For(color) : new SolidColorBrush(color);
+
     private enum ComputerStatisticsSlotState
     {
         Offline = 0,
@@ -483,7 +487,7 @@ public partial class MainWindow
 
         var statusText = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 8, 0, 0),
             TextWrapping = TextWrapping.Wrap
         };
@@ -669,7 +673,7 @@ public partial class MainWindow
             catch (Exception ex)
             {
                 statusText.Text = "Error rendering statistics: " + ex.Message;
-                statusText.Foreground = Brushes.IndianRed;
+                statusText.Foreground = ThemeBrushes.IndianRed;
             }
         }
 
@@ -772,8 +776,8 @@ public partial class MainWindow
         {
             Width = 14,
             Height = 14,
-            Background = new SolidColorBrush(color),
-            BorderBrush = Brushes.DarkGray,
+            Background = StatisticsFill(color),
+            BorderBrush = ThemeBrushes.DarkGray,
             BorderThickness = new Thickness(1),
             Margin = new Thickness(0, 0, 6, 0),
             VerticalAlignment = VerticalAlignment.Center
@@ -782,7 +786,7 @@ public partial class MainWindow
         {
             Text = label,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Brushes.DimGray
+            Foreground = ThemeBrushes.DimGray
         });
         return stack;
     }
@@ -793,7 +797,7 @@ public partial class MainWindow
         var border = new Border
         {
             Background = new SolidColorBrush(Color.FromArgb(0x18, color.R, color.G, color.B)),
-            BorderBrush = new SolidColorBrush(color),
+            BorderBrush = StatisticsFill(color),
             BorderThickness = new Thickness(0, 0, 0, 3),
             Padding = new Thickness(10, 6, 14, 6),
             Margin = new Thickness(0, 0, 8, 0),
@@ -805,7 +809,7 @@ public partial class MainWindow
         stack.Children.Add(new TextBlock
         {
             Text = label,
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             FontSize = 11
         });
         stack.Children.Add(new TextBlock
@@ -817,7 +821,7 @@ public partial class MainWindow
         stack.Children.Add(new TextBlock
         {
             Text = string.Format(CultureInfo.CurrentCulture, "{0:0.0}%", pct),
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             FontSize = 11
         });
         border.Child = stack;
@@ -1222,7 +1226,7 @@ public partial class MainWindow
 
         return new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0xF0, 0xF4, 0xF8)),
+            Background = ThemeBrushes.Rgb(0xF0, 0xF4, 0xF8),
             Padding = new Thickness(10, 6, 10, 6),
             Margin = new Thickness(0, 0, 0, 10),
             CornerRadius = new CornerRadius(2),
@@ -1230,7 +1234,7 @@ public partial class MainWindow
             {
                 Text = text,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = Brushes.Black
+                Foreground = ThemeBrushes.Black
             }
         };
     }
@@ -1240,7 +1244,7 @@ public partial class MainWindow
         {
             Text = text,
             FontWeight = FontWeights.SemiBold,
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, topSpacing, 0, 6)
         };
 
@@ -1368,7 +1372,7 @@ public partial class MainWindow
         outer.Children.Add(new TextBlock
         {
             Text = forecastSummary,
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             FontSize = 11,
             Margin = new Thickness(0, 6, 0, 0),
             TextWrapping = TextWrapping.Wrap
@@ -1376,7 +1380,7 @@ public partial class MainWindow
 
         return new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0xF0, 0xF4, 0xF8)),
+            Background = ThemeBrushes.Rgb(0xF0, 0xF4, 0xF8),
             Padding = new Thickness(12, 8, 12, 8),
             Margin = new Thickness(0, 0, 0, 10),
             CornerRadius = new CornerRadius(2),
@@ -1390,7 +1394,7 @@ public partial class MainWindow
         s.Children.Add(new TextBlock
         {
             Text = label,
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             FontSize = 11
         });
         s.Children.Add(new TextBlock
@@ -1398,7 +1402,7 @@ public partial class MainWindow
             Text = value,
             FontWeight = FontWeights.SemiBold,
             FontSize = 16,
-            Foreground = Brushes.Black
+            Foreground = ThemeBrushes.Black
         });
         SetInstantTooltip(s, tooltip);
         return s;
@@ -1437,7 +1441,7 @@ public partial class MainWindow
             Height = stripHeight,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 8, 0),
-            Background = new SolidColorBrush(Color.FromRgb(0xFA, 0xFA, 0xFA))
+            Background = ThemeBrushes.Rgb(0xFA, 0xFA, 0xFA)
         };
 
         var strip = new Grid();
@@ -1479,7 +1483,7 @@ public partial class MainWindow
             };
             var segStart = rowStart.AddSeconds((long)p * slotSeconds);
             var segEnd = rowStart.AddSeconds((long)(q + 1) * slotSeconds);
-            var seg = new Border { Background = new SolidColorBrush(color) };
+            var seg = new Border { Background = StatisticsFill(color) };
             SetInstantTooltip(seg, string.Format(
                 CultureInfo.CurrentCulture,
                 "{0} – {1}  ·  {2} ({3})",
@@ -1534,7 +1538,7 @@ public partial class MainWindow
         {
             Text = label,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = Brushes.Black,
+            Foreground = ThemeBrushes.Black,
             FontFamily = new FontFamily("Consolas, Courier New"),
             TextTrimming = TextTrimming.CharacterEllipsis
         };
@@ -1604,7 +1608,7 @@ public partial class MainWindow
         var rightLabel = new TextBlock
         {
             Text = rightText,
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             FontFamily = new FontFamily("Consolas, Courier New")
         };
         if (rightTip != null)
@@ -1652,7 +1656,7 @@ public partial class MainWindow
             X2 = 0,
             Y1 = 0,
             Y2 = height,
-            Stroke = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55)),
+            Stroke = ThemeBrushes.Rgb(0x55, 0x55, 0x55),
             StrokeThickness = 1,
             StrokeDashArray = new DoubleCollection { 2, 2 },
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -1724,7 +1728,7 @@ public partial class MainWindow
         topStack.Children.Add(new TextBlock
         {
             Text = "When a slot's idle time is below this, it counts as Active. At or above, the slot is Passive (if a tracked program plays sound) or Away.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 6)
         });
@@ -1746,7 +1750,7 @@ public partial class MainWindow
         topStack.Children.Add(new TextBlock
         {
             Text = "Dashed guide lines on the timelines mark your typical waking day — the hour it usually starts and the hour it ends (e.g. 8 to 0 for 08:00 until midnight). Use 0 (or 24) for midnight.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 6)
         });
@@ -1785,7 +1789,7 @@ public partial class MainWindow
         awakeRow.Children.Add(new TextBlock
         {
             Text = "  (0–24)",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             VerticalAlignment = VerticalAlignment.Center
         });
         topStack.Children.Add(awakeRow);
@@ -1800,7 +1804,7 @@ public partial class MainWindow
             Text = "Optional. When enabled, the Week/Month views show Target and Remaining stats "
                  + "and mark each day with the time when cumulative work hit a full day. Disable "
                  + "for personal computers where you don't want to track a target.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 6)
         });
@@ -1862,7 +1866,7 @@ public partial class MainWindow
                 CultureInfo.CurrentCulture,
                 "  (minutes snap to {0}-minute steps)",
                 ComputerStatisticsWorkMinutesStep),
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             VerticalAlignment = VerticalAlignment.Center
         });
         topStack.Children.Add(workTargetRow);
@@ -1888,7 +1892,7 @@ public partial class MainWindow
         {
             Text = "Controls the scope used by the Week view totals, target and forecast, "
                  + "and whether Passive time (idle with tracked audio playing) counts as work.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 6)
         });
@@ -1908,7 +1912,7 @@ public partial class MainWindow
             Text = "These two toggles define what counts as 'work time' everywhere — per-day chips, "
                  + "top-right total, Week/Month totals, average, forecast, and the daily 'Full day @' "
                  + "marker. Active always counts; the others are opt-in.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 6)
         });
@@ -1947,7 +1951,7 @@ public partial class MainWindow
                 CultureInfo.CurrentCulture,
                 "Programs detected from heartbeat audio in the last {0} days. Tick the ones whose sound should mark a slot as Passive (e.g., music players).",
                 ComputerStatisticsProgramDiscoveryDays),
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 6)
         });
@@ -1956,7 +1960,7 @@ public partial class MainWindow
 
         var programsList = new ListBox
         {
-            BorderBrush = Brushes.Gainsboro,
+            BorderBrush = ThemeBrushes.Gainsboro,
             BorderThickness = new Thickness(1),
             HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
@@ -1978,7 +1982,7 @@ public partial class MainWindow
             programsList.Items.Add(new TextBlock
             {
                 Text = "No audio sessions detected yet. Use the computer for a while and check back.",
-                Foreground = Brushes.DimGray,
+                Foreground = ThemeBrushes.DimGray,
                 TextWrapping = TextWrapping.Wrap,
                 Padding = new Thickness(8)
             });

@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using Noted.Services;
 
 namespace Noted;
 
@@ -49,7 +50,7 @@ public partial class MainWindow
         var bottom = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
         var status = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 8),
             TextWrapping = TextWrapping.Wrap
         };
@@ -74,7 +75,7 @@ public partial class MainWindow
         void SetStatus(string message, Brush? brush = null)
         {
             status.Text = message;
-            status.Foreground = brush ?? Brushes.DimGray;
+            status.Foreground = brush ?? ThemeBrushes.DimGray;
         }
 
         var form = new Grid { Margin = new Thickness(0, 0, 0, 8) };
@@ -299,14 +300,14 @@ public partial class MainWindow
             var urlText = (txtTokenUrl.Text ?? string.Empty).Trim();
             if (string.IsNullOrEmpty(urlText))
             {
-                SetStatus("Enter a token URL.", Brushes.IndianRed);
+                SetStatus("Enter a token URL.", ThemeBrushes.IndianRed);
                 return;
             }
 
             if (!Uri.TryCreate(urlText, UriKind.Absolute, out var tokenUri) ||
                 (tokenUri.Scheme != Uri.UriSchemeHttp && tokenUri.Scheme != Uri.UriSchemeHttps))
             {
-                SetStatus("Token URL must be a valid http(s) URL.", Brushes.IndianRed);
+                SetStatus("Token URL must be a valid http(s) URL.", ThemeBrushes.IndianRed);
                 return;
             }
 
@@ -314,7 +315,7 @@ public partial class MainWindow
             var clientSecret = pwdSecret.Password ?? string.Empty;
             if (string.IsNullOrEmpty(clientId) || string.IsNullOrEmpty(clientSecret))
             {
-                SetStatus("Enter client ID and client secret.", Brushes.IndianRed);
+                SetStatus("Enter client ID and client secret.", ThemeBrushes.IndianRed);
                 return;
             }
 
@@ -364,27 +365,27 @@ public partial class MainWindow
 
                 SetStatus(
                     $"Request failed ({(int)response.StatusCode}): {err}",
-                    Brushes.IndianRed);
+                    ThemeBrushes.IndianRed);
             }
             catch (HttpRequestException ex)
             {
                 txtAccessToken.Text = string.Empty;
-                SetStatus($"Network error: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"Network error: {ex.Message}", ThemeBrushes.IndianRed);
             }
             catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException || !ex.CancellationToken.IsCancellationRequested)
             {
                 txtAccessToken.Text = string.Empty;
-                SetStatus("Request timed out.", Brushes.IndianRed);
+                SetStatus("Request timed out.", ThemeBrushes.IndianRed);
             }
             catch (JsonException ex)
             {
                 txtAccessToken.Text = string.Empty;
-                SetStatus($"Invalid JSON response: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"Invalid JSON response: {ex.Message}", ThemeBrushes.IndianRed);
             }
             catch (Exception ex)
             {
                 txtAccessToken.Text = string.Empty;
-                SetStatus(ex.Message, Brushes.IndianRed);
+                SetStatus(ex.Message, ThemeBrushes.IndianRed);
             }
             finally
             {
@@ -398,21 +399,21 @@ public partial class MainWindow
             var accessToken = (txtAccessToken.Text ?? string.Empty).Trim();
             if (string.IsNullOrEmpty(accessToken))
             {
-                SetStatus("No access token to revoke.", Brushes.IndianRed);
+                SetStatus("No access token to revoke.", ThemeBrushes.IndianRed);
                 return;
             }
 
             var urlText = (txtTokenUrl.Text ?? string.Empty).Trim();
             if (string.IsNullOrEmpty(urlText))
             {
-                SetStatus("Enter a token URL.", Brushes.IndianRed);
+                SetStatus("Enter a token URL.", ThemeBrushes.IndianRed);
                 return;
             }
 
             if (!Uri.TryCreate(ResolveMongoDbOAuthRevokeUrl(urlText), UriKind.Absolute, out var revokeUri) ||
                 (revokeUri.Scheme != Uri.UriSchemeHttp && revokeUri.Scheme != Uri.UriSchemeHttps))
             {
-                SetStatus("Could not determine a valid revoke URL.", Brushes.IndianRed);
+                SetStatus("Could not determine a valid revoke URL.", ThemeBrushes.IndianRed);
                 return;
             }
 
@@ -420,7 +421,7 @@ public partial class MainWindow
             var clientSecret = pwdSecret.Password ?? string.Empty;
             if (string.IsNullOrEmpty(clientId) || string.IsNullOrEmpty(clientSecret))
             {
-                SetStatus("Enter client ID and client secret.", Brushes.IndianRed);
+                SetStatus("Enter client ID and client secret.", ThemeBrushes.IndianRed);
                 return;
             }
 
@@ -463,7 +464,7 @@ public partial class MainWindow
                                     string.IsNullOrEmpty(errDesc)
                                         ? "Revoke failed (error in response body)."
                                         : $"Revoke failed: {errDesc}",
-                                    Brushes.IndianRed);
+                                    ThemeBrushes.IndianRed);
                                 return;
                             }
                         }
@@ -490,23 +491,23 @@ public partial class MainWindow
 
                 SetStatus(
                     $"Revoke failed ({(int)response.StatusCode}): {err}",
-                    Brushes.IndianRed);
+                    ThemeBrushes.IndianRed);
             }
             catch (HttpRequestException ex)
             {
-                SetStatus($"Network error: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"Network error: {ex.Message}", ThemeBrushes.IndianRed);
             }
             catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException || !ex.CancellationToken.IsCancellationRequested)
             {
-                SetStatus("Revoke request timed out.", Brushes.IndianRed);
+                SetStatus("Revoke request timed out.", ThemeBrushes.IndianRed);
             }
             catch (JsonException ex)
             {
-                SetStatus($"Invalid JSON response: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"Invalid JSON response: {ex.Message}", ThemeBrushes.IndianRed);
             }
             catch (Exception ex)
             {
-                SetStatus(ex.Message, Brushes.IndianRed);
+                SetStatus(ex.Message, ThemeBrushes.IndianRed);
             }
             finally
             {

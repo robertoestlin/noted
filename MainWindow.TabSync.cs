@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using Noted.Models;
+using Noted.Services;
 
 namespace Noted;
 
@@ -835,13 +836,13 @@ public partial class MainWindow
                     row.Children.Add(new TextBlock
                     {
                         Text = $"Tab id: {item.TabId}",
-                        Foreground = Brushes.DimGray,
+                        Foreground = ThemeBrushes.DimGray,
                         FontSize = 11
                     });
                 if (!string.IsNullOrEmpty(item.FilePath))
-                    row.Children.Add(new TextBlock { Text = item.FilePath, Foreground = Brushes.DimGray, FontSize = 11 });
+                    row.Children.Add(new TextBlock { Text = item.FilePath, Foreground = ThemeBrushes.DimGray, FontSize = 11 });
                 if (!string.IsNullOrEmpty(item.Detail))
-                    row.Children.Add(new TextBlock { Text = item.Detail, Foreground = Brushes.DimGray, FontSize = 11 });
+                    row.Children.Add(new TextBlock { Text = item.Detail, Foreground = ThemeBrushes.DimGray, FontSize = 11 });
 
                 if (item.Status == TabSyncItemStatus.Conflict && !item.Resolved)
                 {
@@ -880,7 +881,7 @@ public partial class MainWindow
             };
             return new Run($"[{label}]")
             {
-                Foreground = (Brush)new BrushConverter().ConvertFromString(color)!,
+                Foreground = ThemeBrushes.For((Color)ColorConverter.ConvertFromString(color)),
                 FontSize = 11
             };
         }
@@ -931,7 +932,7 @@ public partial class MainWindow
                 _conflictDetail.Children.Add(new TextBlock
                 {
                     Text = "(no conflict entries)",
-                    Foreground = Brushes.DimGray,
+                    Foreground = ThemeBrushes.DimGray,
                     Margin = new Thickness(8)
                 });
                 return;
@@ -959,7 +960,7 @@ public partial class MainWindow
                     Text = string.Equals(item.ConflictResolution, "Appended", StringComparison.Ordinal)
                         ? "Lines from the file were appended to the tab."
                         : "Marked resolved without appending.",
-                    Foreground = Brushes.DimGray,
+                    Foreground = ThemeBrushes.DimGray,
                     Margin = new Thickness(0, 0, 0, 8),
                     TextWrapping = TextWrapping.Wrap
                 });
@@ -991,13 +992,13 @@ public partial class MainWindow
                 };
                 diffPanel.Children.Add(new Border
                 {
-                    Background = (Brush)new BrushConverter().ConvertFromString(bg)!,
+                    Background = ThemeBrushes.For((Color)ColorConverter.ConvertFromString(bg)),
                     Padding = new Thickness(4, 1, 4, 1),
                     Child = new TextBlock
                     {
                         Text = prefix + op.Text,
                         FontFamily = new FontFamily("Consolas, Courier New"),
-                        Foreground = (Brush)new BrushConverter().ConvertFromString(fg)!,
+                        Foreground = ThemeBrushes.For((Color)ColorConverter.ConvertFromString(fg)),
                         TextWrapping = TextWrapping.Wrap
                     }
                 });

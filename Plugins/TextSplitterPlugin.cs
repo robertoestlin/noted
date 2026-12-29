@@ -3,6 +3,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Noted.Services;
 
 namespace Noted;
 
@@ -44,7 +45,7 @@ public partial class MainWindow
         var bottom = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
         var status = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 8),
             TextWrapping = TextWrapping.Wrap
         };
@@ -68,7 +69,7 @@ public partial class MainWindow
         void SetStatus(string message, Brush? brush = null)
         {
             status.Text = message;
-            status.Foreground = brush ?? Brushes.DimGray;
+            status.Foreground = brush ?? ThemeBrushes.DimGray;
         }
 
         var panel = new StackPanel();
@@ -113,7 +114,7 @@ public partial class MainWindow
 
         var splitCharsHighlight = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(173, 216, 230)),
+            Background = ThemeBrushes.Rgb(173, 216, 230),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
             Height = 20,
@@ -196,7 +197,7 @@ public partial class MainWindow
         panel.Children.Add(new TextBlock
         {
             Text = "Output is editable. Any change to splitter inputs regenerates and overwrites it.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 4, 0, 0),
             TextWrapping = TextWrapping.Wrap
         });
@@ -325,7 +326,7 @@ public partial class MainWindow
             if (!TryBuildSplitReplacement(out var preview, out var partCount))
             {
                 txtSplitPreview.Text = lineText;
-                SetStatus("Split character not found in the current line.", Brushes.IndianRed);
+                SetStatus("Split character not found in the current line.", ThemeBrushes.IndianRed);
                 return;
             }
 
@@ -346,14 +347,14 @@ public partial class MainWindow
         {
             if (string.IsNullOrEmpty(txtSplitChars.Text))
             {
-                SetStatus("Enter one or more split characters.", Brushes.IndianRed);
+                SetStatus("Enter one or more split characters.", ThemeBrushes.IndianRed);
                 txtSplitChars.Focus();
                 return;
             }
 
             if (!TryBuildSplitReplacement(out _, out _))
             {
-                SetStatus("Split character not found in the current line.", Brushes.IndianRed);
+                SetStatus("Split character not found in the current line.", ThemeBrushes.IndianRed);
                 return;
             }
 

@@ -11,6 +11,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Noted.Models;
+using Noted.Services;
 
 namespace Noted;
 
@@ -314,8 +315,8 @@ public partial class MainWindow
 
         var infoBox = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(238, 247, 255)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(177, 215, 253)),
+            Background = ThemeBrushes.Rgb(238, 247, 255),
+            BorderBrush = ThemeBrushes.Rgb(177, 215, 253),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(10),
@@ -324,7 +325,7 @@ public partial class MainWindow
             {
                 Text = "Safe text area: paste values here, then clipboard is cleared after paste.",
                 TextWrapping = TextWrapping.Wrap,
-                Foreground = Brushes.DarkSlateGray
+                Foreground = ThemeBrushes.DarkSlateGray
             }
         };
         DockPanel.SetDock(infoBox, Dock.Top);
@@ -333,7 +334,7 @@ public partial class MainWindow
         var bottom = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
         var status = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 8),
             TextWrapping = TextWrapping.Wrap
         };
@@ -358,7 +359,7 @@ public partial class MainWindow
         void SetStatus(string message, Brush? brush = null)
         {
             status.Text = message;
-            status.Foreground = brush ?? Brushes.DimGray;
+            status.Foreground = brush ?? ThemeBrushes.DimGray;
         }
 
         static string BuildSecretMask(string text)
@@ -409,7 +410,7 @@ public partial class MainWindow
         var txtPlainCount = new TextBlock
         {
             Text = "Characters: 0",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 6, 0, 0)
         };
         plainPanel.Children.Add(txtPlainCount);
@@ -510,14 +511,14 @@ public partial class MainWindow
         var txtSecretCount = new TextBlock
         {
             Text = "Characters: 0",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 6, 0, 0)
         };
         secretPanel.Children.Add(txtSecretCount);
         var txtSecretWarning = new TextBlock
         {
             Text = string.Empty,
-            Foreground = Brushes.IndianRed,
+            Foreground = ThemeBrushes.IndianRed,
             Margin = new Thickness(0, 4, 0, 0),
             Visibility = Visibility.Collapsed,
             TextWrapping = TextWrapping.Wrap
@@ -565,7 +566,7 @@ public partial class MainWindow
         savedSection.Children.Add(new TextBlock
         {
             Text = "Save creates a new key for the current text + secret snapshot.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 2, 0, 6)
         });
         var saveButtonsRow = new StackPanel
@@ -605,7 +606,7 @@ public partial class MainWindow
             {
                 if (!Clipboard.ContainsText())
                 {
-                    SetStatus("Clipboard does not contain text.", Brushes.IndianRed);
+                    SetStatus("Clipboard does not contain text.", ThemeBrushes.IndianRed);
                     return false;
                 }
 
@@ -614,7 +615,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                SetStatus($"Clipboard read failed: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"Clipboard read failed: {ex.Message}", ThemeBrushes.IndianRed);
                 return false;
             }
         }
@@ -639,7 +640,7 @@ public partial class MainWindow
             }
             catch (Exception ex)
             {
-                SetStatus($"Copy failed: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"Copy failed: {ex.Message}", ThemeBrushes.IndianRed);
                 return;
             }
 
@@ -754,7 +755,7 @@ public partial class MainWindow
             panel.Children.Add(new TextBlock
             {
                 Text = "Type text to check if it exists in the secret area.",
-                Foreground = Brushes.DimGray,
+                Foreground = ThemeBrushes.DimGray,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 8)
             });
@@ -770,7 +771,7 @@ public partial class MainWindow
             panel.Children.Add(new TextBlock
             {
                 Text = $"Secret length: {secretValue.Length} characters",
-                Foreground = Brushes.DimGray,
+                Foreground = ThemeBrushes.DimGray,
                 Margin = new Thickness(0, 6, 0, 0)
             });
 
@@ -785,7 +786,7 @@ public partial class MainWindow
                 Text = "•",
                 FontSize = 20,
                 FontWeight = FontWeights.Bold,
-                Foreground = Brushes.DimGray,
+                Foreground = ThemeBrushes.DimGray,
                 Width = 26,
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -820,7 +821,7 @@ public partial class MainWindow
                 if (secretValue.Length == 0)
                 {
                     txtContainsResultIcon.Text = "•";
-                    txtContainsResultIcon.Foreground = Brushes.DimGray;
+                    txtContainsResultIcon.Foreground = ThemeBrushes.DimGray;
                     txtContainsResult.Text = "Paste a secret first.";
                     return;
                 }
@@ -828,14 +829,14 @@ public partial class MainWindow
                 if (valueToCheck.Length == 0)
                 {
                     txtContainsResultIcon.Text = "•";
-                    txtContainsResultIcon.Foreground = Brushes.DimGray;
+                    txtContainsResultIcon.Foreground = ThemeBrushes.DimGray;
                     txtContainsResult.Text = "Enter text to check.";
                     return;
                 }
 
                 var contains = secretValue.Contains(valueToCheck, StringComparison.Ordinal);
                 txtContainsResultIcon.Text = contains ? "✔" : "✖";
-                txtContainsResultIcon.Foreground = contains ? Brushes.ForestGreen : Brushes.IndianRed;
+                txtContainsResultIcon.Foreground = contains ? ThemeBrushes.ForestGreen : ThemeBrushes.IndianRed;
                 txtContainsResult.Text = contains
                     ? "The text is contained in the secret."
                     : "The text is not contained in the secret.";
@@ -866,7 +867,7 @@ public partial class MainWindow
             panel.Children.Add(new TextBlock
             {
                 Text = "Paste two secrets to check if they match.",
-                Foreground = Brushes.DimGray,
+                Foreground = ThemeBrushes.DimGray,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 8)
             });
@@ -908,7 +909,7 @@ public partial class MainWindow
                 Text = "•",
                 FontSize = 20,
                 FontWeight = FontWeights.Bold,
-                Foreground = Brushes.DimGray,
+                Foreground = ThemeBrushes.DimGray,
                 Width = 26,
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -945,7 +946,7 @@ public partial class MainWindow
                 if (a.Length == 0 && b.Length == 0)
                 {
                     txtCompareResultIcon.Text = "•";
-                    txtCompareResultIcon.Foreground = Brushes.DimGray;
+                    txtCompareResultIcon.Foreground = ThemeBrushes.DimGray;
                     txtCompareResult.Text = "Enter secrets to compare.";
                     return;
                 }
@@ -953,14 +954,14 @@ public partial class MainWindow
                 if (a.Length == 0 || b.Length == 0)
                 {
                     txtCompareResultIcon.Text = "•";
-                    txtCompareResultIcon.Foreground = Brushes.DimGray;
+                    txtCompareResultIcon.Foreground = ThemeBrushes.DimGray;
                     txtCompareResult.Text = "Enter both secrets to compare.";
                     return;
                 }
 
                 var match = string.Equals(a, b, StringComparison.Ordinal);
                 txtCompareResultIcon.Text = match ? "✔" : "✖";
-                txtCompareResultIcon.Foreground = match ? Brushes.ForestGreen : Brushes.IndianRed;
+                txtCompareResultIcon.Foreground = match ? ThemeBrushes.ForestGreen : ThemeBrushes.IndianRed;
                 txtCompareResult.Text = match
                     ? "The secrets match."
                     : "The secrets do not match.";
@@ -1122,7 +1123,7 @@ public partial class MainWindow
         {
             if (plainValue.Length == 0 && secretValue.Length == 0)
             {
-                SetStatus("Nothing to save. Enter text or secret first.", Brushes.IndianRed);
+                SetStatus("Nothing to save. Enter text or secret first.", ThemeBrushes.IndianRed);
                 return;
             }
 

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Noted.Models;
+using Noted.Services;
 
 namespace Noted;
 
@@ -27,8 +28,7 @@ public partial class MainWindow
 
         scroll.Content = panel;
 
-        var staleForeground = new SolidColorBrush(Color.FromRgb(168, 96, 102));
-        staleForeground.Freeze();
+        var staleForeground = ThemeBrushes.Rgb(168, 96, 102);
 
         void RefreshList()
         {
@@ -47,7 +47,7 @@ public partial class MainWindow
 
             if (stale.Count == 0 && fresh.Count == 0)
             {
-                panel.Children.Add(new TextBlock { Text = "(No tabs)", Foreground = Brushes.Gray });
+                panel.Children.Add(new TextBlock { Text = "(No tabs)", Foreground = ThemeBrushes.Gray });
                 return;
             }
 
@@ -65,8 +65,8 @@ public partial class MainWindow
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-                var fgName = isStaleRow ? staleForeground : Brushes.Black;
-                var fgDate = isStaleRow ? staleForeground : Brushes.DimGray;
+                var fgName = isStaleRow ? staleForeground : ThemeBrushes.Black;
+                var fgDate = isStaleRow ? staleForeground : ThemeBrushes.DimGray;
 
                 var nameBlock = new TextBlock
                 {
@@ -144,7 +144,7 @@ public partial class MainWindow
                 var ruler = new Border
                 {
                     Height = 1,
-                    Background = new SolidColorBrush(Color.FromRgb(208, 208, 212)),
+                    Background = ThemeBrushes.Rgb(208, 208, 212),
                     Margin = new Thickness(0, 6, 0, 14)
                 };
                 panel.Children.Add(ruler);
@@ -160,7 +160,7 @@ public partial class MainWindow
             Text = _tabCleanupStaleDays == 1
                 ? "Stale after: 1 day"
                 : $"Stale after: {_tabCleanupStaleDays} days",
-            Foreground = Brushes.DimGray
+            Foreground = ThemeBrushes.DimGray
         });
         DockPanel.SetDock(staleSettingsPanel, Dock.Top);
         root.Children.Add(staleSettingsPanel);

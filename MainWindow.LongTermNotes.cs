@@ -99,7 +99,7 @@ public partial class MainWindow
         emptyStack.Children.Add(new TextBlock
         {
             Text = "Create your first notebook to start writing long-term notes.",
-            Foreground = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55)),
+            Foreground = ThemeBrushes.Rgb(0x55, 0x55, 0x55),
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 0, 0, 16)
         });
@@ -166,7 +166,7 @@ public partial class MainWindow
         {
             Width = 4,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            Background = new SolidColorBrush(Color.FromRgb(0xE0, 0xE0, 0xE0))
+            Background = ThemeBrushes.Rgb(0xE0, 0xE0, 0xE0)
         };
         Grid.SetColumn(splitter1, 1);
         _ltMainGrid.Children.Add(splitter1);
@@ -191,7 +191,7 @@ public partial class MainWindow
         {
             Width = 4,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            Background = new SolidColorBrush(Color.FromRgb(0xE0, 0xE0, 0xE0))
+            Background = ThemeBrushes.Rgb(0xE0, 0xE0, 0xE0)
         };
         Grid.SetColumn(splitter2, 3);
         _ltMainGrid.Children.Add(splitter2);
@@ -491,7 +491,7 @@ public partial class MainWindow
             _ltEditorHost.Content = new TextBlock
             {
                 Text = "Select a page or create one to start writing.",
-                Foreground = new SolidColorBrush(Color.FromRgb(0x80, 0x80, 0x80)),
+                Foreground = ThemeBrushes.Rgb(0x80, 0x80, 0x80),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -717,14 +717,14 @@ public partial class MainWindow
     {
         var bar = new StatusBar
         {
-            Background = new SolidColorBrush(Color.FromRgb(0xF0, 0xF0, 0xF0))
+            Background = ThemeBrushes.Rgb(0xF0, 0xF0, 0xF0)
         };
         bar.Items.Add(new StatusBarItem
         {
             Content = new TextBlock
             {
                 Text = modeCaption,
-                Foreground = new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x55))
+                Foreground = ThemeBrushes.Rgb(0x55, 0x55, 0x55)
             }
         });
         return bar;

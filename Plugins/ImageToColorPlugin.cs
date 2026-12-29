@@ -136,7 +136,7 @@ internal sealed class ImageToColorWindow : Window
         {
             Width = 44,
             Height = 44,
-            BorderBrush = Brushes.Gray,
+            BorderBrush = ThemeBrushes.Gray,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(2),
             Background = new SolidColorBrush(Color.FromRgb(0x21, 0x96, 0xF3)),
@@ -146,7 +146,7 @@ internal sealed class ImageToColorWindow : Window
         swatchRow.Children.Add(_swatch);
 
         var hexCol = new StackPanel { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center };
-        hexCol.Children.Add(new TextBlock { Text = "Hex", FontWeight = FontWeights.SemiBold, Foreground = Brushes.DimGray, FontSize = 11 });
+        hexCol.Children.Add(new TextBlock { Text = "Hex", FontWeight = FontWeights.SemiBold, Foreground = ThemeBrushes.DimGray, FontSize = 11 });
         _hex = new TextBox { MinWidth = 120, MaxWidth = 200, VerticalAlignment = VerticalAlignment.Center };
         _hex.TextChanged += (_, _) => OnHexTextChanged();
         hexCol.Children.Add(_hex);
@@ -175,8 +175,8 @@ internal sealed class ImageToColorWindow : Window
             Height = 40,
             Padding = new Thickness(0),
             Cursor = Cursors.Hand,
-            Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xD0, 0xD7, 0xDE)),
+            Background = ThemeBrushes.White,
+            BorderBrush = ThemeBrushes.Rgb(0xD0, 0xD7, 0xDE),
             BorderThickness = new Thickness(1),
             ToolTip = "Full color picker (same as in Drawing)",
         };
@@ -191,8 +191,8 @@ internal sealed class ImageToColorWindow : Window
             Margin = new Thickness(8, 0, 0, 0),
             Padding = new Thickness(0),
             Cursor = Cursors.Hand,
-            Background = Brushes.White,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xD0, 0xD7, 0xDE)),
+            Background = ThemeBrushes.White,
+            BorderBrush = ThemeBrushes.Rgb(0xD0, 0xD7, 0xDE),
             BorderThickness = new Thickness(1),
             ToolTip = "Add to palette…",
         };
@@ -239,7 +239,7 @@ internal sealed class ImageToColorWindow : Window
         _hint = new TextBlock
         {
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 8),
             Text = "Paste a screenshot (Ctrl+V or Paste). The center pixel is chosen automatically; click the image to move the ring. Adjust with RGB sliders or the eyedropper color-picker button.",
         };
@@ -255,9 +255,9 @@ internal sealed class ImageToColorWindow : Window
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            BorderBrush = Brushes.LightGray,
+            BorderBrush = ThemeBrushes.LightGray,
             BorderThickness = new Thickness(1),
-            Background = Brushes.WhiteSmoke,
+            Background = ThemeBrushes.WhiteSmoke,
         };
         var imageHost = new Grid { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
         _image = new Image { Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
@@ -360,7 +360,7 @@ internal sealed class ImageToColorWindow : Window
         {
             Text = "History",
             FontWeight = FontWeights.SemiBold,
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             FontSize = 11,
             Margin = new Thickness(0, 0, 0, 6),
         };
@@ -371,7 +371,7 @@ internal sealed class ImageToColorWindow : Window
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0xE0, 0xE0, 0xE0)),
+            BorderBrush = ThemeBrushes.Rgb(0xE0, 0xE0, 0xE0),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(4),
         };
@@ -393,7 +393,7 @@ internal sealed class ImageToColorWindow : Window
             VerticalAlignment = VerticalAlignment.Bottom,
             Margin = new Thickness(4, 0, 4, 5),
             CornerRadius = new CornerRadius(4),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0x9A)),
+            BorderBrush = ThemeBrushes.Rgb(0x9A, 0x9A, 0x9A),
             BorderThickness = new Thickness(1),
             ClipToBounds = true,
             Background = new LinearGradientBrush(
@@ -417,7 +417,7 @@ internal sealed class ImageToColorWindow : Window
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, -4, 0, 2),
-            Foreground = new SolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x1E)),
+            Foreground = ThemeBrushes.Rgb(0x1E, 0x1E, 0x1E),
         };
 
         grid.Children.Add(spectrumBand);
@@ -434,7 +434,7 @@ internal sealed class ImageToColorWindow : Window
             FontSize = 18,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = new SolidColorBrush(Color.FromRgb(0x1E, 0x1E, 0x1E)),
+            Foreground = ThemeBrushes.Rgb(0x1E, 0x1E, 0x1E),
         };
     }
 
@@ -633,7 +633,7 @@ internal sealed class ImageToColorWindow : Window
             parsed = Color.FromRgb(0x21, 0x96, 0xF3);
         var original = Color.FromRgb(parsed.R, parsed.G, parsed.B);
 
-        var dlg = new DrawingColorPickerWindow(DrawingColorUtilities.FormatHexForTheme(original))
+        var dlg = new DrawingColorPickerWindow(DrawingColorUtilities.FormatHexForTheme(original), keepLight: false)
         {
             Owner = this,
         };
@@ -689,7 +689,7 @@ internal sealed class ImageToColorWindow : Window
                 Margin = new Thickness(0, 0, 4, 4),
                 Padding = new Thickness(0),
                 Background = solid,
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0xC0, 0xC0, 0xC0)),
+                BorderBrush = ThemeBrushes.Rgb(0xC0, 0xC0, 0xC0),
                 BorderThickness = new Thickness(1),
                 Cursor = Cursors.Hand,
                 ToolTip = entry.Hex,
@@ -745,7 +745,7 @@ internal sealed class AddToPaletteWindow : Window
 
         var sp = new StackPanel { Margin = new Thickness(14) };
 
-        sp.Children.Add(new TextBlock { Text = "Palette", Foreground = Brushes.DimGray, Margin = new Thickness(0, 0, 0, 4) });
+        sp.Children.Add(new TextBlock { Text = "Palette", Foreground = ThemeBrushes.DimGray, Margin = new Thickness(0, 0, 0, 4) });
         _paletteCombo = new ComboBox { Margin = new Thickness(0, 0, 0, 8) };
         _paletteCombo.SelectionChanged += (_, _) => OnPaletteSelectionChanged();
         sp.Children.Add(_paletteCombo);
@@ -753,7 +753,7 @@ internal sealed class AddToPaletteWindow : Window
         _newPaletteLabel = new TextBlock
         {
             Text = "New palette name",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 4),
             Visibility = Visibility.Collapsed,
         };
@@ -762,12 +762,12 @@ internal sealed class AddToPaletteWindow : Window
         _newPaletteBox.TextChanged += (_, _) => UpdateOkState();
         sp.Children.Add(_newPaletteBox);
 
-        sp.Children.Add(new TextBlock { Text = "Color name", Foreground = Brushes.DimGray, Margin = new Thickness(0, 0, 0, 4) });
+        sp.Children.Add(new TextBlock { Text = "Color name", Foreground = ThemeBrushes.DimGray, Margin = new Thickness(0, 0, 0, 4) });
         _nameBox = new TextBox { Margin = new Thickness(0, 0, 0, 8) };
         _nameBox.TextChanged += (_, _) => UpdateOkState();
         sp.Children.Add(_nameBox);
 
-        sp.Children.Add(new TextBlock { Text = "Color code", Foreground = Brushes.DimGray, Margin = new Thickness(0, 0, 0, 4) });
+        sp.Children.Add(new TextBlock { Text = "Color code", Foreground = ThemeBrushes.DimGray, Margin = new Thickness(0, 0, 0, 4) });
         var hexRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
         _hexBox = new TextBox { Width = 200, VerticalAlignment = VerticalAlignment.Center, Text = initialHex };
         _hexBox.TextChanged += (_, _) => OnHexChanged();
@@ -778,7 +778,7 @@ internal sealed class AddToPaletteWindow : Window
             Height = 24,
             Margin = new Thickness(10, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            BorderBrush = Brushes.Gray,
+            BorderBrush = ThemeBrushes.Gray,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(2),
         };

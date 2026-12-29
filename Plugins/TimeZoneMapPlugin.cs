@@ -8,6 +8,7 @@ using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using Noted.Services;
 
 namespace Noted;
 
@@ -178,13 +179,13 @@ public partial class MainWindow
         header.Children.Add(new TextBlock
         {
             Text = $"Reference UTC: {referenceUtc.UtcDateTime:yyyy-MM-dd HH:mm:ss}Z",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 2, 0, 0)
         });
         header.Children.Add(new TextBlock
         {
             Text = "Vertical bands show nominal UTC offset (±N hours). Hover a dot for exact local time; click a dot or a list entry to highlight it.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 2, 0, 0)
         });
@@ -499,7 +500,7 @@ public partial class MainWindow
                     line.Inlines.Add(new Run
                     {
                         Text = dst,
-                        Foreground = new SolidColorBrush(Color.FromRgb(0xB2, 0x6B, 0x00)),
+                        Foreground = ThemeBrushes.Rgb(0xB2, 0x6B, 0x00),
                         FontWeight = FontWeights.SemiBold
                     });
                 }

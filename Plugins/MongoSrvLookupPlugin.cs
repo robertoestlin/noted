@@ -16,6 +16,7 @@ using System.Windows.Navigation;
 using DnsClient;
 using DnsClient.Protocol;
 using Noted.Models;
+using Noted.Services;
 
 namespace Noted;
 
@@ -423,7 +424,7 @@ public partial class MainWindow
         var status = new TextBlock
         {
             Margin = new Thickness(0, 10, 0, 0),
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap
         };
 
@@ -484,7 +485,7 @@ public partial class MainWindow
         void SetStatus(string message, Brush? brush = null)
         {
             status.Text = message;
-            status.Foreground = brush ?? Brushes.DimGray;
+            status.Foreground = brush ?? ThemeBrushes.DimGray;
         }
 
         void UpdateNslookupCopyUi(string? srvNslookupFullCommand, string? hostNslookupFullCommand)
@@ -513,7 +514,7 @@ public partial class MainWindow
             }
             catch
             {
-                SetStatus("Could not copy to clipboard.", Brushes.IndianRed);
+                SetStatus("Could not copy to clipboard.", ThemeBrushes.IndianRed);
             }
         }
 
@@ -525,7 +526,7 @@ public partial class MainWindow
             txtInput.Text = item.Entry.InputText;
             txtOutput.Text = item.Entry.ResponseText;
             SetStatus(item.Entry.Success ? "Saved lookup (history)." : "Saved lookup (history; had errors).",
-                item.Entry.Success ? Brushes.DimGray : Brushes.IndianRed);
+                item.Entry.Success ? ThemeBrushes.DimGray : ThemeBrushes.IndianRed);
 
             string? srvCmd = null;
             if (TryNormalizeMongoSrvLookupInput(item.Entry.InputText, out var historyQuery))
@@ -596,7 +597,7 @@ public partial class MainWindow
 
             if (!TryNormalizeMongoSrvLookupInput(txtInput.Text, out var query))
             {
-                SetStatus("Enter a valid _mongodb._tcp.<cluster-host> value or mongodb+srv:// URI.", Brushes.IndianRed);
+                SetStatus("Enter a valid _mongodb._tcp.<cluster-host> value or mongodb+srv:// URI.", ThemeBrushes.IndianRed);
                 txtOutput.Text = string.Empty;
                 UpdateNslookupCopyUi(null, null);
                 btnLookup.IsEnabled = true;
@@ -611,7 +612,7 @@ public partial class MainWindow
             {
                 var responseText = string.Empty;
                 var succeeded = false;
-                Brush? statusBrush = Brushes.DimGray;
+                Brush? statusBrush = ThemeBrushes.DimGray;
                 var statusFinal = string.Empty;
                 string? hostNslookupCopyTarget = null;
 
@@ -632,7 +633,7 @@ public partial class MainWindow
                         sb.AppendLine("No SRV records found.");
                         responseText = sb.ToString();
                         succeeded = false;
-                        statusBrush = Brushes.IndianRed;
+                        statusBrush = ThemeBrushes.IndianRed;
                         statusFinal = "No SRV records returned.";
                     }
                     else
@@ -706,21 +707,21 @@ public partial class MainWindow
                 {
                     responseText = "Lookup timed out or was canceled.";
                     succeeded = false;
-                    statusBrush = Brushes.IndianRed;
+                    statusBrush = ThemeBrushes.IndianRed;
                     statusFinal = responseText;
                 }
                 catch (DnsResponseException ex)
                 {
                     responseText = $"DNS lookup failed: {ex.Code}";
                     succeeded = false;
-                    statusBrush = Brushes.IndianRed;
+                    statusBrush = ThemeBrushes.IndianRed;
                     statusFinal = responseText;
                 }
                 catch (Exception ex)
                 {
                     responseText = $"Lookup failed: {ex.Message}";
                     succeeded = false;
-                    statusBrush = Brushes.IndianRed;
+                    statusBrush = ThemeBrushes.IndianRed;
                     statusFinal = responseText;
                 }
 

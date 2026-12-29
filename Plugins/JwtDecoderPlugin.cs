@@ -9,6 +9,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using Noted.Services;
 
 namespace Noted;
 
@@ -214,7 +215,7 @@ public partial class MainWindow
 
     private ToolTip CreateJwtHeaderTooltip(string text)
     {
-        var baseBlue = _selectedLineColor;
+        var baseBlue = AppTheme.AdaptBackground(_selectedLineColor);
         var borderBlue = Color.FromRgb(
             (byte)Math.Max(0, baseBlue.R - 20),
             (byte)Math.Max(0, baseBlue.G - 20),
@@ -222,7 +223,7 @@ public partial class MainWindow
         var tooltipText = new TextBlock
         {
             Text = text,
-            Foreground = Brushes.Black,
+            Foreground = ThemeBrushes.Black,
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 420
         };
@@ -329,7 +330,7 @@ public partial class MainWindow
                 {
                     Text = dateValueText,
                     FontFamily = new FontFamily("Consolas, Courier New"),
-                    Foreground = Brushes.DarkGreen
+                    Foreground = ThemeBrushes.DarkGreen
                 };
                 ToolTipService.SetToolTip(hoverDateText, CreateJwtHeaderTooltip(numericDateTooltip));
                 ToolTipService.SetInitialShowDelay(hoverDateText, 0);
@@ -344,7 +345,7 @@ public partial class MainWindow
             {
                 Text = nearestToken,
                 FontFamily = new FontFamily("Consolas, Courier New"),
-                Foreground = Brushes.DarkBlue
+                Foreground = ThemeBrushes.DarkBlue
             };
             ToolTipService.SetToolTip(hoverTokenText, CreateJwtHeaderTooltip(tooltipMap[nearestToken]));
             ToolTipService.SetInitialShowDelay(hoverTokenText, 0);
@@ -397,7 +398,7 @@ public partial class MainWindow
         var bottom = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
         var status = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 8),
             TextWrapping = TextWrapping.Wrap
         };
@@ -422,25 +423,25 @@ public partial class MainWindow
         void SetStatus(string message, Brush? brush = null)
         {
             status.Text = message;
-            status.Foreground = brush ?? Brushes.DimGray;
+            status.Foreground = brush ?? ThemeBrushes.DimGray;
         }
 
         void CopyTextToClipboard(string text, string sectionName)
         {
             if (string.IsNullOrWhiteSpace(text))
             {
-                SetStatus($"{sectionName} is empty; nothing to copy.", Brushes.IndianRed);
+                SetStatus($"{sectionName} is empty; nothing to copy.", ThemeBrushes.IndianRed);
                 return;
             }
 
             try
             {
                 Clipboard.SetText(text);
-                SetStatus($"Copied {sectionName} to clipboard.", Brushes.ForestGreen);
+                SetStatus($"Copied {sectionName} to clipboard.", ThemeBrushes.ForestGreen);
             }
             catch (Exception ex)
             {
-                SetStatus($"Failed to copy {sectionName}: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"Failed to copy {sectionName}: {ex.Message}", ThemeBrushes.IndianRed);
             }
         }
 
@@ -506,7 +507,7 @@ public partial class MainWindow
         var lblStructure = new TextBlock
         {
             Text = "A JWT has three parts: Header, Payload, and Signature — xxxxx.yyyyy.zzzzz (each segment is Base64url-encoded).",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 12)
         };
@@ -681,7 +682,7 @@ public partial class MainWindow
 
         var txtVerifyResult = new TextBlock
         {
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap
         };
         Grid.SetRow(txtVerifyResult, 3);
@@ -691,7 +692,7 @@ public partial class MainWindow
         var lblNote = new TextBlock
         {
             Text = "This tool decodes segments. Signature verification currently supports HS256/HS384/HS512 and ES512.",
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             FontSize = 11,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 0)
@@ -701,7 +702,7 @@ public partial class MainWindow
         {
             Margin = new Thickness(0, 8, 0, 0),
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Brushes.DimGray,
+            Foreground = ThemeBrushes.DimGray,
             FontSize = 11
         };
         jwtDocLine.Inlines.Add("Documentation: ");
@@ -734,20 +735,20 @@ public partial class MainWindow
         void SetVerifyResult(string message, Brush? brush = null)
         {
             txtVerifyResult.Text = message;
-            txtVerifyResult.Foreground = brush ?? Brushes.DimGray;
+            txtVerifyResult.Foreground = brush ?? ThemeBrushes.DimGray;
         }
 
         void VerifyCurrentJwt()
         {
             if (currentJwtParts == null || currentJwtParts.Length < 3)
             {
-                SetVerifyResult("Decode a JWT with a signature segment first.", Brushes.IndianRed);
+                SetVerifyResult("Decode a JWT with a signature segment first.", ThemeBrushes.IndianRed);
                 return;
             }
 
             if (string.IsNullOrWhiteSpace(currentJwtAlg))
             {
-                SetVerifyResult("Header does not contain a valid 'alg' value.", Brushes.IndianRed);
+                SetVerifyResult("Header does not contain a valid 'alg' value.", ThemeBrushes.IndianRed);
                 return;
             }
 
@@ -756,11 +757,11 @@ public partial class MainWindow
                 var hasSignature = !string.IsNullOrWhiteSpace(currentJwtParts[2]);
                 if (hasSignature)
                 {
-                    SetVerifyResult("alg=none should not include a signature segment.", Brushes.IndianRed);
+                    SetVerifyResult("alg=none should not include a signature segment.", ThemeBrushes.IndianRed);
                     return;
                 }
 
-                SetVerifyResult("alg=none token has no signature segment (valid for 'none').", Brushes.ForestGreen);
+                SetVerifyResult("alg=none token has no signature segment (valid for 'none').", ThemeBrushes.ForestGreen);
                 return;
             }
 
@@ -774,14 +775,14 @@ public partial class MainWindow
                     out var isValid,
                     out var verifyError))
             {
-                SetVerifyResult(verifyError, Brushes.IndianRed);
+                SetVerifyResult(verifyError, ThemeBrushes.IndianRed);
                 return;
             }
 
             if (isValid)
-                SetVerifyResult("Signature is valid. Token payload/header has not been tampered with.", Brushes.ForestGreen);
+                SetVerifyResult("Signature is valid. Token payload/header has not been tampered with.", ThemeBrushes.ForestGreen);
             else
-                SetVerifyResult("Signature is NOT valid. Token may be tampered with or verification key is wrong.", Brushes.IndianRed);
+                SetVerifyResult("Signature is NOT valid. Token may be tampered with or verification key is wrong.", ThemeBrushes.IndianRed);
         }
 
         mainStack.Children.Add(lblStructure);
@@ -816,14 +817,14 @@ public partial class MainWindow
 
             if (string.IsNullOrEmpty(raw))
             {
-                SetStatus("Paste a JWT to decode.", Brushes.IndianRed);
+                SetStatus("Paste a JWT to decode.", ThemeBrushes.IndianRed);
                 return;
             }
 
             var parts = raw.Split('.');
             if (parts.Length < 2)
             {
-                SetStatus("A JWT must have at least a header and payload (dot-separated segments).", Brushes.IndianRed);
+                SetStatus("A JWT must have at least a header and payload (dot-separated segments).", ThemeBrushes.IndianRed);
                 return;
             }
 
@@ -856,11 +857,11 @@ public partial class MainWindow
             }
             catch (FormatException ex)
             {
-                SetStatus(ex.Message, Brushes.IndianRed);
+                SetStatus(ex.Message, ThemeBrushes.IndianRed);
             }
             catch (Exception ex)
             {
-                SetStatus($"Decode failed: {ex.Message}", Brushes.IndianRed);
+                SetStatus($"Decode failed: {ex.Message}", ThemeBrushes.IndianRed);
             }
         }
 
