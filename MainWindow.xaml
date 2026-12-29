@@ -383,7 +383,7 @@
                        Foreground="{services:ThemeBrush #666}"
                        FontSize="11"
                        Visibility="Collapsed"/>
-            <TextBlock Text="0.15.0-alpha"
+            <TextBlock Text="0.99.0-alpha"
                        Foreground="{services:ThemeBrush #666}"
                        FontSize="11"/>
         </StackPanel>

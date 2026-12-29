@@ -7,8 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationIcon>logo\noted.ico</ApplicationIcon>
-    <Version>0.15.0-alpha</Version>
-    <AssemblyInformationalVersion>0.15.0-alpha</AssemblyInformationalVersion>
+    <Version>0.99.0-alpha</Version>
+    <AssemblyInformationalVersion>0.99.0-alpha</AssemblyInformationalVersion>
   </PropertyGroup>
 
   <ItemGroup>

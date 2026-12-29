@@ -889,6 +889,13 @@ internal static class DrawingThemeStore
     public static bool IsBuiltInName(string? name)
         => name != null && name.EndsWith(BuiltInSuffix, System.StringComparison.Ordinal);
 
+    private const string DefaultThemeName = "Diagrams Improved" + BuiltInSuffix;
+
+    /// <summary>The theme used until the user has picked one, or when the picked one is gone.</summary>
+    public static DrawingTheme? DefaultTheme(List<DrawingTheme> themes)
+        => themes.FirstOrDefault(t => string.Equals(t.Name, DefaultThemeName, StringComparison.OrdinalIgnoreCase))
+            ?? themes.FirstOrDefault();
+
     public static List<DrawingTheme> Load()
     {
         var result = CreateDefaults();
@@ -2336,7 +2343,7 @@ internal sealed partial class DrawingWindow : Window
 
         _themes = DrawingThemeStore.Load();
         _activeTheme = ResolveThemeByName(_themes, preferredThemeName)
-            ?? _themes.FirstOrDefault()
+            ?? DrawingThemeStore.DefaultTheme(_themes)
             ?? new DrawingTheme();
         _activeTheme.EnsureToolStyles();
         _looseObjectStyles = DrawingLooseObjectStylesStore.Load();
@@ -2918,7 +2925,7 @@ internal sealed partial class DrawingWindow : Window
             }
             _themeCombo.ItemsSource = _themes;
             var match = _themes.FirstOrDefault(t => string.Equals(t.Name, prev, StringComparison.OrdinalIgnoreCase))
-                ?? _themes.FirstOrDefault();
+                ?? DrawingThemeStore.DefaultTheme(_themes);
             if (match != null)
             {
                 _activeTheme = match;

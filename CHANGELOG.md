@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.15.0 (alpha)
+## 0.99.0 (alpha)
 
 - Export all drawings in a tab, ready for printed books and e-books.
 - Book frame in drawings shows how much room there is on the page.
@@ -9,4 +9,5 @@
 - Copy an image to the clipboard by right-clicking it.
 - Dark theme, chosen in Settings > Colors. The drawing windows stay light.
 - Source Code Pro is included and is the default font (size 15, medium). Your own font settings are kept.
+- Diagrams Improved is the default theme in drawings. A theme you have already used is kept.
 - Fixes for large drawings and for drawings on long-term and documentation pages.
