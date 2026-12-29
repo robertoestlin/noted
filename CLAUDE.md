@@ -56,6 +56,7 @@ Close Noted before rebuilding; Windows locks the output files while it runs.
 # Releases
 
 - Only make a release when asked, and only on `main`, with `create-new-release.sh`. Its commit and tag are the exception to the feature branch rule. Ask before pushing them.
+- Never publish a new executable to `dist` unless the user has said to. That means not running `publish-win-x64.sh` or `create-new-release.sh`, and not adding, replacing or committing an `.exe` in `dist` any other way. Finishing or merging a feature is not a reason to publish.
 
 # Commits
 
