@@ -1197,7 +1197,7 @@ public partial class MainWindow
         _safePasteSavedEntries.Clear();
         ResetStandupSettingsToDefaults();
         ResetComputerStatisticsSettingsToDefaults();
-        _todoPanelVisible = false;
+        _todoPanelVisible = true;
         _lineAssigneeUsageCounts.Clear();
         _lastLineAssignee = null;
         _backupAdditionalIncludeSettingsFile = true;
