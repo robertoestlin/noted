@@ -9,6 +9,7 @@ internal static class DrawingSnapGuides
     public const double SpacingGuideOffset = 14;
     public const double SpacingCapLength = 7;
     private const double GapMatchTolerance = 3;
+    private const double SameAlignmentTolerance = 0.5;
 
     public readonly struct GuideLine
     {
@@ -151,8 +152,7 @@ internal static class DrawingSnapGuides
                 (proposed.Right, AlignEdgeKind.Max),
             ];
 
-        double? bestDelta = null;
-        double? guidePos = null;
+        var matches = new List<(double Delta, double Target, AlignEdgeKind Kind)>();
         foreach (var (edge, movingKind) in movingEdges)
         {
             foreach (var r in others)
@@ -177,24 +177,42 @@ internal static class DrawingSnapGuides
                         continue;
 
                     var delta = target - edge;
-                    if (Math.Abs(delta) > snapDistance) continue;
-                    if (bestDelta == null || Math.Abs(delta) < Math.Abs(bestDelta.Value))
-                    {
-                        bestDelta = delta;
-                        guidePos = target;
-                    }
+                    if (Math.Abs(delta) <= snapDistance)
+                        matches.Add((delta, target, movingKind));
                 }
             }
         }
 
-        if (bestDelta == null || guidePos == null)
+        if (matches.Count == 0)
             return 0;
 
-        guides.Add(vertical
-            ? new GuideLine { IsVertical = false, Position = guidePos.Value, Start = span.Start, End = span.End }
-            : new GuideLine { IsVertical = true, Position = guidePos.Value, Start = span.Start, End = span.End });
+        // Shapes of the same size line up at top, center and bottom at once, so show every line that
+        // fits the chosen position and not just one. Centers win when the matches are this close.
+        var nearest = matches.Min(m => Math.Abs(m.Delta));
+        var best = matches
+            .Where(m => Math.Abs(m.Delta) - nearest <= SameAlignmentTolerance)
+            .OrderByDescending(m => m.Kind == AlignEdgeKind.Mid)
+            .ThenBy(m => Math.Abs(m.Delta))
+            .First();
 
-        return bestDelta.Value;
+        var positions = new List<double>();
+        foreach (var match in matches.OrderBy(m => Math.Abs(m.Delta - best.Delta)))
+        {
+            if (Math.Abs(match.Delta - best.Delta) > SameAlignmentTolerance)
+                break;
+            if (positions.Any(p => Math.Abs(p - match.Target) <= 2 * SameAlignmentTolerance))
+                continue;
+            positions.Add(match.Target);
+            guides.Add(new GuideLine
+            {
+                IsVertical = !vertical,
+                Position = match.Target,
+                Start = span.Start,
+                End = span.End,
+            });
+        }
+
+        return best.Delta;
     }
 
     private readonly struct GapPair

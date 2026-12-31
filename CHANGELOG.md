@@ -17,4 +17,5 @@
 - Project Line Counter shows ignored files and files that were not counted in separate lists.
 - Project Line Counter skips `node_modules`, `.next` and `.git` in web projects and counts `.mjs`. It never counts `package-lock.json`, and the window no longer freezes while counting.
 - The task panel is open by default in new installs. If you have closed it, it stays closed.
+- Moving a shape in a drawing shows the center guide together with the top and bottom guides when shapes have the same size.
 - Fixes for large drawings and for drawings on long-term and documentation pages.

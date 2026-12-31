@@ -31,6 +31,16 @@ Close Noted before rebuilding; Windows locks the output files while it runs.
 /init '/mnt/c/Program Files/dotnet/dotnet.exe' dotnet build Noted.csproj -c Debug
 ```
 
+# Reading the last screenshot
+
+Pasting images with Ctrl+V often fails in the terminal. When the user mentions the last screenshot, find the newest one in the Windows screenshots folder and open it with the Read tool:
+
+```
+ls -t /mnt/c/Users/*/OneDrive/Pictures/Screenshots*/*.png | head -1
+```
+
+Use `head -2` or more when the user mentions several. The date and time are in the file name, so check that it is recent and say so if it looks old.
+
 # Branches
 
 - Always make changes on a feature branch, never directly on `main`. Give it a short name that says what it is about.
