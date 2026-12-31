@@ -48,12 +48,13 @@ public partial class MainWindow
     internal const int MaxDrawingArrowClearanceMarginPx = 200;
     internal const int MinDrawingShapeSizePx = 8;
     internal const int MaxDrawingShapeSizePx = 4096;
-    /// <summary>Global default angle (deg) for arrow label horizontal flip. <c>0</c> = disabled.
-    /// When a non-zero positive value is set, labels on arrows whose line tilts more than this many
-    /// degrees off horizontal render upright instead of rotating with the line. Per-variant theme
-    /// overrides take precedence when non-zero.</summary>
-    internal const int DefaultDrawingArrowHorizontalLabelAngleDeg = 0;
-    internal const int MinDrawingArrowHorizontalLabelAngleDeg = 0;
+    /// <summary>Global default angle (deg) for arrow label horizontal flip. Labels with
+    /// automatic direction render upright when the line tilts more than this many degrees off
+    /// horizontal. Per-variant theme overrides take precedence when non-zero. The minimum is 1, so
+    /// the 0 ("never") stored by older versions becomes the default; an arrow that should never flip
+    /// has its text direction set to follow the arrow instead.</summary>
+    internal const int DefaultDrawingArrowHorizontalLabelAngleDeg = 40;
+    internal const int MinDrawingArrowHorizontalLabelAngleDeg = 1;
     internal const int MaxDrawingArrowHorizontalLabelAngleDeg = 89;
 
     private int _drawingDefaultRectangleWidth = DefaultDrawingRectangleWidth;
@@ -585,7 +586,7 @@ internal sealed class ThemeToolStyle
 
     /// <summary>For arrow variants only: when the arrow line's tilt exceeds this many degrees,
     /// the label is rendered horizontally instead of rotated along the line. <c>0</c> means
-    /// "disabled" — the label always follows the line angle. Positive values override the global
+    /// "use the global setting". Positive values override the global
     /// <c>Settings → Drawing → Arrow label horizontal angle</c> default.</summary>
     public double HorizontalLabelAngleDeg { get; set; }
 
@@ -1989,6 +1990,10 @@ internal sealed class DrawItemDto
     /// <summary>Per-arrow override for the angle (deg) at which the label flips to horizontal
     /// instead of following the line. <c>0</c> means "not set" → fall back to the global setting.</summary>
     public double HorizontalLabelAngleDeg { get; set; }
+    /// <summary>Text direction on an arrow: Automatic (by angle), FollowArrow or Horizontal.</summary>
+    public string LabelDirection { get; set; } = "Automatic";
+    /// <summary>Position of an arrow's text along the line, from 0 (P1) to 1 (P2).</summary>
+    public double LabelPosition { get; set; } = 0.5;
     /// <summary>Line-only: render the line with a dashed stroke when <c>true</c>.</summary>
     public bool IsDashed { get; set; }
     public List<double> RouteBendsX { get; set; } = new();
@@ -2055,6 +2060,9 @@ internal sealed partial class DrawingWindow : Window
         /// <c>0</c> means "use the global setting" so changes to the Settings → Drawing default
         /// apply retroactively to arrows that have never had an explicit per-variant override.</summary>
         public double HorizontalLabelAngleDeg;
+        public ArrowLabelDirection LabelDirection;
+        /// <summary>Position of the label along the arrow, from 0 (P1) to 1 (P2).</summary>
+        public double LabelPosition = 0.5;
         public List<Point> RouteBends = new();
         public List<Point> Points = new();
         /// <summary>Strokes drawn in the same freehand-tool session share a group id for move/delete.</summary>
@@ -2085,6 +2093,8 @@ internal sealed partial class DrawingWindow : Window
             SimpleHeadAtP2 = SimpleHeadAtP2,
             ClearanceMargin = ClearanceMargin,
             HorizontalLabelAngleDeg = HorizontalLabelAngleDeg,
+            LabelDirection = LabelDirection,
+            LabelPosition = LabelPosition,
             IsDashed = IsDashed,
             RouteBends = new List<Point>(RouteBends),
             Points = new List<Point>(Points),
@@ -3343,6 +3353,8 @@ internal sealed partial class DrawingWindow : Window
         _arrowMarginBox = MakeNumberBox(_arrowMargin, ArrowMarginMin, ArrowMarginMax, OnArrowMarginChanged);
         _propertyPanel.Children.Add(_arrowMarginBox);
 
+        BuildArrowLabelControls(_propertyPanel);
+
         _shadowCheck = new CheckBox
         {
             Content = "Shadow",
@@ -3430,6 +3442,8 @@ internal sealed partial class DrawingWindow : Window
             _themeGalleryPanel?.Children.Clear();
             _allObjectsPanel?.Children.Clear();
         }
+
+        RefreshArrowLabelControls();
 
         var kind = PropertyPanelContextKind();
         if (kind == null)
@@ -5836,6 +5850,7 @@ internal sealed partial class DrawingWindow : Window
                     : DefaultArrowClearanceMargin;
                 SyncPropertyControlsFromCurrent();
             }
+            RefreshArrowLabelControls();
         }
 
         Redraw();
@@ -6192,9 +6207,7 @@ internal sealed partial class DrawingWindow : Window
             {
                 var path = GetArrowPathPoints(_editingItem);
                 var labelText = preservedEditor is TextBox tb ? tb.Text : _editingItem.Text;
-                var size = MeasureArrowLabel(_editingItem, labelText, _canvas, path);
-                var (mid, angleDeg, _) = GetArrowPathMetrics(path);
-                LayoutArrowLabelElement(preservedEditor, mid, GetArrowLabelDisplayAngle(_editingItem, angleDeg), size);
+                LayoutArrowLabelElement(preservedEditor, GetArrowLabelPlacement(_editingItem, labelText, _canvas, path));
             }
             if (_editingItem.Kind is "rect" or "ellipse" or "diamond" or "domain" or "actor" or "db")
                 ApplyShapeTextEditorChrome(preservedEditor, _editingItem);
@@ -6810,13 +6823,16 @@ internal sealed partial class DrawingWindow : Window
         }
     }
 
+    private static double ArrowHeadSize(DrawItem it)
+        => it.ArrowHead == ArrowHeadStyle.None ? 0 : Math.Max(10, it.StrokeThickness * 4);
+
     private void AddArrowHeads(DrawItem it, Canvas surface)
     {
         if (it.ArrowHead == ArrowHeadStyle.None) return;
         var path = GetArrowPathPoints(it);
         if (path.Count < 2) return;
 
-        var headSize = Math.Max(10, it.StrokeThickness * 4);
+        var headSize = ArrowHeadSize(it);
         var endFrom = path[^2];
         var endTo = path[^1];
         if (it.ArrowHead == ArrowHeadStyle.Double)
@@ -7066,12 +7082,8 @@ internal sealed partial class DrawingWindow : Window
         }
         else if (isArrowLabel)
         {
-            var path = GetArrowPathPoints(it);
-            var size = MeasureArrowLabel(it, it.Text, _canvas, path);
-            left = 0;
-            top = 0;
-            w = size.Width;
-            h = size.Height;
+            // Placed by LayoutArrowLabelElement below.
+            left = top = w = h = 0;
         }
         else if (isFreshTextItem)
         {
@@ -7089,9 +7101,7 @@ internal sealed partial class DrawingWindow : Window
         }
         if (isArrowLabel)
         {
-            var path = GetArrowPathPoints(it);
-            var (mid, angleDeg, _) = GetArrowPathMetrics(path);
-            LayoutArrowLabelElement(box, mid, GetArrowLabelDisplayAngle(it, angleDeg), new Size(w, h));
+            LayoutArrowLabelElement(box, GetArrowLabelPlacement(it, it.Text, _canvas, GetArrowPathPoints(it)));
         }
         else
         {
@@ -7178,10 +7188,7 @@ internal sealed partial class DrawingWindow : Window
             }
             else if (it.Kind == "arrow")
             {
-                var path = GetArrowPathPoints(it);
-                var size = MeasureArrowLabel(it, text, box, path);
-                var (mid, angleDeg, _) = GetArrowPathMetrics(path);
-                LayoutArrowLabelElement(box, mid, GetArrowLabelDisplayAngle(it, angleDeg), size);
+                LayoutArrowLabelElement(box, GetArrowLabelPlacement(it, text, box, GetArrowPathPoints(it)));
                 Redraw();
             }
         }
@@ -7655,7 +7662,7 @@ internal sealed partial class DrawingWindow : Window
         return new Int32Rect((int)left, (int)top, w, h);
     }
 
-    /// <summary>Returns the full painted bounds of an item, including arrow route bends and arrowheads.
+    /// <summary>Returns the full painted bounds of an item, including arrow route bends, arrowheads and labels.
     /// Falls back to <see cref="GetBounds"/> for non-arrow kinds.</summary>
     private Rect GetItemVisualBounds(DrawItem it)
     {
@@ -7679,16 +7686,11 @@ internal sealed partial class DrawingWindow : Window
             return GetBounds(it);
 
         // Inflate by the arrowhead extent so heads aren't clipped. Matches AddArrowHeads sizing.
-        if (it.ArrowHead != ArrowHeadStyle.None)
-        {
-            var headSize = Math.Max(10, it.StrokeThickness * 4);
-            minX -= headSize;
-            minY -= headSize;
-            maxX += headSize;
-            maxY += headSize;
-        }
-
-        return new Rect(minX, minY, Math.Max(0, maxX - minX), Math.Max(0, maxY - minY));
+        var headSize = ArrowHeadSize(it);
+        var bounds = new Rect(new Point(minX - headSize, minY - headSize), new Point(maxX + headSize, maxY + headSize));
+        // Text across a steep arrow sticks out on both sides of it.
+        bounds.Union(GetArrowLabelBounds(it, path));
+        return bounds;
     }
 
     private DrawingWorkspaceDto BuildWorkspaceDto()
@@ -7731,6 +7733,8 @@ internal sealed partial class DrawingWindow : Window
             SimpleHeadAtP2 = it.SimpleHeadAtP2,
             ClearanceMargin = it.ClearanceMargin,
             HorizontalLabelAngleDeg = it.HorizontalLabelAngleDeg,
+            LabelDirection = it.LabelDirection.ToString(),
+            LabelPosition = it.LabelPosition,
             IsDashed = it.IsDashed,
             FreehandGroupId = it.FreehandGroupId,
             Id = it.Id,
@@ -7778,6 +7782,8 @@ internal sealed partial class DrawingWindow : Window
             SimpleHeadAtP2 = dto.SimpleHeadAtP2,
             ClearanceMargin = dto.ClearanceMargin > 0 ? dto.ClearanceMargin : DefaultArrowClearanceMargin,
             HorizontalLabelAngleDeg = Math.Clamp(dto.HorizontalLabelAngleDeg, 0, 89),
+            LabelDirection = Enum.TryParse<ArrowLabelDirection>(dto.LabelDirection, true, out var ld) ? ld : ArrowLabelDirection.Automatic,
+            LabelPosition = Math.Clamp(dto.LabelPosition, 0, 1),
             IsDashed = dto.IsDashed,
             FreehandGroupId = dto.FreehandGroupId,
             Id = dto.Id,
@@ -8675,7 +8681,7 @@ internal sealed class ThemeSettingsWindow : Window
         public TextBox? FontSize, Thickness, Corner, FreeThickness;
         public TextBox? Width, Height;
         /// <summary>Arrow-only: tilt angle (deg) above which the label flips to horizontal.
-        /// <c>0</c> means "disabled / inherit global Settings → Drawing default".</summary>
+        /// <c>0</c> means "use the global Settings → Drawing angle".</summary>
         public TextBox? HorizontalLabelAngle;
         public TextBlock? SizeHint;
     }
@@ -9119,13 +9125,13 @@ internal sealed class ThemeSettingsWindow : Window
                 {
                     Margin = new Thickness(0, 0, 0, 4),
                     ToolTip = "When the arrow line tilts more than this many degrees off horizontal, the label "
-                        + "is drawn upright instead of rotated. 0 = disabled (inherit the Settings → Drawing "
-                        + "global default; if that is also 0, the label always follows the line).",
+                        + "is drawn upright instead of rotated. 0 = use the angle from Settings → Drawing. "
+                        + "Only for arrows with automatic text direction.",
                 };
                 sp.Children.Add(ui.HorizontalLabelAngle);
                 sp.Children.Add(new TextBlock
                 {
-                    Text = "0 disables / inherits global setting.",
+                    Text = "0 uses the angle from Settings > Drawing.",
                     Foreground = Brushes.Gray,
                     FontSize = 11,
                     Margin = new Thickness(0, 0, 0, 8),
@@ -9293,7 +9299,7 @@ internal sealed class ThemeSettingsWindow : Window
     }
 
     /// <summary>Parse text into a per-variant arrow label horizontal angle (deg). Empty / whitespace
-    /// / unparseable / non-positive all mean "disabled — inherit global". Positive values are clamped
+    /// / unparseable / non-positive all mean "use the global setting". Positive values are clamped
     /// to the supported range so a misconfigured theme can never produce a label that points nowhere.</summary>
     private static double ParseHorizontalLabelAngle(string? text)
     {

@@ -1837,7 +1837,7 @@ public partial class MainWindow
         {
             Text = _drawingArrowHorizontalLabelAngleDeg.ToString(),
             ToolTip = "When the arrow line tilts more than this many degrees off horizontal, the label is "
-                + "drawn upright instead of rotated. 0 = disabled (label always follows the line). "
+                + "drawn upright instead of rotated. Only for arrows with automatic text direction. "
                 + "Individual theme variants can override this default under Drawing themes \u2192 Arrow.",
         };
         AddDrawingRow(drawingGrid, 0, "Rectangle width (px):", txtDrawingRectWidth);
@@ -2422,7 +2422,7 @@ public partial class MainWindow
             }
             else
             {
-                MessageBox.Show($"Auto-save must be >= 5 seconds.\nUptime heartbeat interval must be selected (1, 2, 3, 4, 5, 6, or 10 minutes — each divides evenly into one hour).\nInitial lines must be >= 1.\nFont size must be >= 6.\nVisual wrap column must be {MinVisualLineWrapColumn}-{MaxVisualLineWrapColumn}.\nCloud interval must be 0-50 hours and minutes in 5-minute steps (not 0h 0m).\nColor values must be valid WPF colors (name or #AARRGGBB).\nShortcuts must be valid key gestures.\nTab Cleanup stale days must be 1–3650.\nClosed tabs max count must be {MinClosedTabsMaxCount}–{MaxClosedTabsMaxCount}.\nClosed tab retention days must be {MinClosedTabsRetentionDays}–{MaxClosedTabsRetentionDays}.\nDrawing shape sizes must be {MinDrawingShapeSizePx}–{MaxDrawingShapeSizePx} px.\nDrawing snap threshold must be 2–80 px.\nDrawing arrow margin must be {MinDrawingArrowClearanceMarginPx}–{MaxDrawingArrowClearanceMarginPx} px.\nDrawing arrow label horizontal angle must be {MinDrawingArrowHorizontalLabelAngleDeg}–{MaxDrawingArrowHorizontalLabelAngleDeg} deg (0 = disabled).\nBook page width must be {MinDrawingPageMm}–{MaxDrawingPageWidthMm} mm and max height {MinDrawingPageMm}–{MaxDrawingPageHeightMm} mm.",
+                MessageBox.Show($"Auto-save must be >= 5 seconds.\nUptime heartbeat interval must be selected (1, 2, 3, 4, 5, 6, or 10 minutes — each divides evenly into one hour).\nInitial lines must be >= 1.\nFont size must be >= 6.\nVisual wrap column must be {MinVisualLineWrapColumn}-{MaxVisualLineWrapColumn}.\nCloud interval must be 0-50 hours and minutes in 5-minute steps (not 0h 0m).\nColor values must be valid WPF colors (name or #AARRGGBB).\nShortcuts must be valid key gestures.\nTab Cleanup stale days must be 1–3650.\nClosed tabs max count must be {MinClosedTabsMaxCount}–{MaxClosedTabsMaxCount}.\nClosed tab retention days must be {MinClosedTabsRetentionDays}–{MaxClosedTabsRetentionDays}.\nDrawing shape sizes must be {MinDrawingShapeSizePx}–{MaxDrawingShapeSizePx} px.\nDrawing snap threshold must be 2–80 px.\nDrawing arrow margin must be {MinDrawingArrowClearanceMarginPx}–{MaxDrawingArrowClearanceMarginPx} px.\nDrawing arrow label horizontal angle must be {MinDrawingArrowHorizontalLabelAngleDeg}–{MaxDrawingArrowHorizontalLabelAngleDeg} deg.\nBook page width must be {MinDrawingPageMm}–{MaxDrawingPageWidthMm} mm and max height {MinDrawingPageMm}–{MaxDrawingPageHeightMm} mm.",
                     "Invalid settings", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         };

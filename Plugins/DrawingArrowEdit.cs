@@ -408,6 +408,7 @@ internal sealed partial class DrawingWindow
         (arrow.P1, arrow.P2) = (arrow.P2, arrow.P1);
         (arrow.AnchorStartShapeId, arrow.AnchorEndShapeId) = (arrow.AnchorEndShapeId, arrow.AnchorStartShapeId);
         (arrow.AnchorStartIndex, arrow.AnchorEndIndex) = (arrow.AnchorEndIndex, arrow.AnchorStartIndex);
+        arrow.LabelPosition = 1 - arrow.LabelPosition;
         arrow.RouteBends.Clear();
     }
 

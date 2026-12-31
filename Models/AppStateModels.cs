@@ -649,9 +649,8 @@ public sealed class WindowSettings
     public int? DrawingArrowClearanceMarginPx { get; set; }
 
     /// <summary>Global default for the angle (deg) at which an arrow's text label flips to horizontal
-    /// instead of rotating along the line. <c>0</c> means "disabled" (label always follows the line);
-    /// otherwise, when the line tilts more than this many degrees from horizontal, the label is drawn
-    /// horizontally. Per-variant theme overrides take precedence when non-zero.</summary>
+    /// instead of rotating along the line, for arrows with automatic text direction. <c>0</c> from
+    /// older versions is read as the default. Per-variant theme overrides take precedence when non-zero.</summary>
     public int? DrawingArrowHorizontalLabelAngleDeg { get; set; }
 
     /// <summary>Text width (mm) of the printed book page; width of the book frame in drawings.</summary>
