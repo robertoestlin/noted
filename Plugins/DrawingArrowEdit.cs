@@ -409,6 +409,8 @@ internal sealed partial class DrawingWindow
         (arrow.AnchorStartShapeId, arrow.AnchorEndShapeId) = (arrow.AnchorEndShapeId, arrow.AnchorStartShapeId);
         (arrow.AnchorStartIndex, arrow.AnchorEndIndex) = (arrow.AnchorEndIndex, arrow.AnchorStartIndex);
         arrow.LabelPosition = 1 - arrow.LabelPosition;
+        // The head stays where it is on the drawing, at what is now the other end.
+        arrow.SimpleHeadAtP2 = !arrow.SimpleHeadAtP2;
         arrow.RouteBends.Clear();
     }
 
@@ -419,21 +421,6 @@ internal sealed partial class DrawingWindow
         if (!ShouldSwapToCanonicalArrowOrder(arrow))
             return;
         SwapArrowEndpoints(arrow);
-    }
-
-    /// <summary>Simple arrow points at the draw-release end (second object).</summary>
-    private static void ApplySimpleHeadTargetFromDrawOrder(DrawItem arrow)
-    {
-        if (arrow.Kind != "arrow")
-            return;
-        if (arrow.Direct)
-        {
-            // Direct lines never swap endpoints; P2 is always where the user released.
-            arrow.SimpleHeadAtP2 = true;
-            return;
-        }
-        // Orthogonal paths may swap P1/P2 for routing — head stays on the original release end.
-        arrow.SimpleHeadAtP2 = !ShouldSwapToCanonicalArrowOrder(arrow);
     }
 
     private void InitializeArrowRouteBends(DrawItem arrow)

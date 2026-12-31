@@ -21,4 +21,5 @@
 - Moving a shape in a drawing shows the center guide together with the top and bottom guides when shapes have the same size.
 - Even spacing in drawings also works when arrows or lines run past the gaps between the shapes. All the equal gaps stay marked while the shape sticks.
 - Text on steep arrows is horizontal again. Each arrow has a text direction (Automatic, Follow arrow or Horizontal) and a position in percent along the arrow. The line ends closer to the text on sloped arrows.
+- Choose which end of an arrow has the head: none, left, right or both (top or bottom on steep arrows). It works on several arrows at once and can be undone, and the head no longer switches ends by itself.
 - Fixes for large drawings and for drawings on long-term and documentation pages.

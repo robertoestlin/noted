@@ -3320,28 +3320,12 @@ internal sealed partial class DrawingWindow : Window
         };
         _propertyPanel.Children.Add(_domainDashStyleCombo);
 
-        _arrowStyleHeader = SectionHeader("Head style");
-        _propertyPanel.Children.Add(_arrowStyleHeader);
-        _arrowHeadCombo = new ComboBox { Margin = new Thickness(0, 0, 0, 4) };
-        foreach (var v in Enum.GetValues<ArrowHeadStyle>())
-            _arrowHeadCombo.Items.Add(v.ToString());
-        _arrowHeadCombo.SelectedIndex = (int)_arrowHead;
-        _arrowHeadCombo.SelectionChanged += (_, _) =>
-        {
-            if (_suppressPropertyChanges) return;
-            _arrowHead = (ArrowHeadStyle)_arrowHeadCombo.SelectedIndex;
-            if (PrimarySelection != null && PrimarySelection.Kind == "arrow")
-            {
-                PrimarySelection.ArrowHead = _arrowHead;
-                Redraw();
-            }
-            PersistLooseStyleFromCurrent();
-        };
-        _propertyPanel.Children.Add(_arrowHeadCombo);
+        BuildArrowHeadControls(_propertyPanel);
         _arrowDirectCheck = new CheckBox
         {
             Content = "Direct",
             IsChecked = _arrowDirect,
+            ToolTip = "Draw the arrow as a straight line, without bends (Q)",
             Margin = new Thickness(0, 0, 0, 4),
         };
         _arrowDirectCheck.Checked += (_, _) => OnArrowDirectChanged(true);
@@ -3444,6 +3428,7 @@ internal sealed partial class DrawingWindow : Window
         }
 
         RefreshArrowLabelControls();
+        RefreshArrowHeadControls();
 
         var kind = PropertyPanelContextKind();
         if (kind == null)
@@ -4068,8 +4053,7 @@ internal sealed partial class DrawingWindow : Window
                 if (!string.IsNullOrEmpty(fname) && _fontFamilyCombo.Items.Contains(fname))
                     _fontFamilyCombo.SelectedItem = fname;
             }
-            if (_arrowHeadCombo != null)
-                _arrowHeadCombo.SelectedIndex = (int)_arrowHead;
+            RefreshArrowHeadControls();
             if (_arrowDirectCheck != null)
                 _arrowDirectCheck.IsChecked = _arrowDirect;
             if (_arrowMarginBox != null)
@@ -4119,30 +4103,27 @@ internal sealed partial class DrawingWindow : Window
             return;
         SnapshotForUndo();
         foreach (var it in _selection.Where(i => i.Kind == "arrow"))
-        {
-            it.Direct = direct;
-            if (direct)
-                it.RouteBends.Clear();
-            else
-            {
-                CommitArrowAnchors(it);
-                ApplySimpleHeadTargetFromDrawOrder(it);
-                CanonicalizeArrowEndpoints(it);
-                CommitArrowAnchors(it);
-                InitializeArrowRouteBends(it);
-            }
-        }
+            SetArrowDirect(it, direct);
         UpdatePropertyPanelVisibility();
         Redraw();
     }
 
-    /// <summary>Q-keyboard variant of <see cref="OnArrowDirectChanged"/> that guarantees the visual
-    /// arrowhead never moves. The checkbox path re-applies <see cref="ApplySimpleHeadTargetFromDrawOrder"/>,
-    /// which can shift the head when the arrow's endpoints don't match the canonical (upper-left → lower-right)
-    /// order, and toggling back to direct doesn't undo that shift. For Q we snapshot the visual head
-    /// position per arrow, run the same toggle, then flip <c>SimpleHeadAtP2</c> on any arrow whose head
-    /// would otherwise have moved.</summary>
-    private void ToggleArrowDirectPreservingHeading()
+    private void SetArrowDirect(DrawItem arrow, bool direct)
+    {
+        arrow.Direct = direct;
+        if (direct)
+        {
+            arrow.RouteBends.Clear();
+            return;
+        }
+        CommitArrowAnchors(arrow);
+        CanonicalizeArrowEndpoints(arrow);
+        CommitArrowAnchors(arrow);
+        InitializeArrowRouteBends(arrow);
+    }
+
+    /// <summary>The Q key: like the "Direct" checkbox, but for all selected arrows.</summary>
+    private void ToggleArrowDirect()
     {
         var arrows = _selection.Where(i => i.Kind == "arrow").ToList();
         if (arrows.Count == 0) return;
@@ -4152,30 +4133,8 @@ internal sealed partial class DrawingWindow : Window
         var newDirect = !_arrowDirect;
         _arrowDirect = newDirect;
 
-        var preHead = new Dictionary<DrawItem, Point>();
         foreach (var it in arrows)
-            preHead[it] = ComputeVisualHeadPosition(it);
-
-        foreach (var it in arrows)
-        {
-            it.Direct = newDirect;
-            if (newDirect)
-            {
-                it.RouteBends.Clear();
-            }
-            else
-            {
-                CommitArrowAnchors(it);
-                ApplySimpleHeadTargetFromDrawOrder(it);
-                CanonicalizeArrowEndpoints(it);
-                CommitArrowAnchors(it);
-                InitializeArrowRouteBends(it);
-            }
-
-            var postHead = ComputeVisualHeadPosition(it);
-            if (!PointsNearlyEqual(preHead[it], postHead))
-                it.SimpleHeadAtP2 = !it.SimpleHeadAtP2;
-        }
+            SetArrowDirect(it, newDirect);
 
         if (_arrowDirectCheck != null)
         {
@@ -4186,13 +4145,6 @@ internal sealed partial class DrawingWindow : Window
 
         UpdatePropertyPanelVisibility();
         Redraw();
-    }
-
-    private Point ComputeVisualHeadPosition(DrawItem arrow)
-    {
-        var path = GetArrowPathPoints(arrow);
-        if (path.Count == 0) return arrow.P2;
-        return arrow.SimpleHeadAtP2 ? path[^1] : path[0];
     }
 
     private void SyncFromSelected()
@@ -4897,7 +4849,7 @@ internal sealed partial class DrawingWindow : Window
             case Key.Q:
                 if (_selection.Any(s => s.Kind == "arrow"))
                 {
-                    ToggleArrowDirectPreservingHeading();
+                    ToggleArrowDirect();
                     e.Handled = true;
                 }
                 break;
@@ -5798,7 +5750,6 @@ internal sealed partial class DrawingWindow : Window
                         _drawingItem.AnchorEndShapeId = endShape?.Id;
                     }
                     CommitArrowAnchors(_drawingItem);
-                    ApplySimpleHeadTargetFromDrawOrder(_drawingItem);
                     _drawingItem.ClearanceMargin = InferArrowClearanceMargin(_drawingItem);
                     if (!_drawingItem.Direct)
                     {
@@ -5851,6 +5802,7 @@ internal sealed partial class DrawingWindow : Window
                 SyncPropertyControlsFromCurrent();
             }
             RefreshArrowLabelControls();
+            RefreshArrowHeadControls();
         }
 
         Redraw();
@@ -6088,12 +6040,7 @@ internal sealed partial class DrawingWindow : Window
         if (it.Kind == "arrow")
         {
             if (handle == 0) MoveArrowEndpoint(it, isStart: true, p, preserveAnchorLock: false);
-            else if (handle == 1)
-            {
-                MoveArrowEndpoint(it, isStart: false, p, preserveAnchorLock: false);
-                if (it.Direct)
-                    it.SimpleHeadAtP2 = true;
-            }
+            else if (handle == 1) MoveArrowEndpoint(it, isStart: false, p, preserveAnchorLock: false);
             SyncArrowRouteBendsToAnchors(it);
             return;
         }
