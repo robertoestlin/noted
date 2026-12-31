@@ -2121,6 +2121,7 @@ public partial class MainWindow : Window
         image.Height = baseHeight * image.Width / baseWidth;
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
 
+        var isDrawing = marker.FileName.StartsWith(DrawingFileNamePrefix, StringComparison.OrdinalIgnoreCase);
         var border = new Border
         {
             Margin = new Thickness(2, 1, 2, 1),
@@ -2129,7 +2130,9 @@ public partial class MainWindow : Window
             BorderBrush = ThemeBrushes.LightGray,
             CornerRadius = new CornerRadius(4),
             Cursor = Cursors.Arrow,
-            ToolTip = "Drag lower-right corner to resize image"
+            ToolTip = isDrawing
+                ? "Double-click to edit the drawing\nDrag lower-right corner to resize image"
+                : "Drag lower-right corner to resize image"
         };
 
         var containerGrid = new Grid();
@@ -2164,6 +2167,14 @@ public partial class MainWindow : Window
             editor.TextArea.Caret.Offset = docLine.Offset;
             editor.Select(docLine.Offset, docLine.Length);
             e.Handled = true;
+
+            if (isDrawing && e.ClickCount == 2)
+            {
+                // The mouse button is released over the drawing window, so the editor never sees it
+                // and would keep the mouse locked inside this window.
+                EndSelectionCursorClip(editor);
+                Dispatcher.BeginInvoke(() => EditDrawingAtCaret(editor));
+            }
         };
 
         void EndResizeSession(bool commit)
