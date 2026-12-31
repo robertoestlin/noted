@@ -5628,8 +5628,10 @@ internal sealed partial class DrawingWindow : Window
                 }
                 var moving = GetSelectionAlignmentBounds();
                 var selected = GetSelectionMembers().ToHashSet();
-                var others = _items.Where(i => !selected.Contains(i)).Select(GetAlignmentBounds).ToList();
-                var step = DrawingSnapGuides.StickyStep(dx, dy, _snapHeldDx, _snapHeldDy, moving, others);
+                var otherItems = _items.Where(i => !selected.Contains(i)).ToList();
+                var others = otherItems.Select(GetAlignmentBounds).ToList();
+                var spacingShapes = otherItems.Where(i => i.Kind is not ("arrow" or "line")).Select(GetAlignmentBounds).ToList();
+                var step = DrawingSnapGuides.StickyStep(dx, dy, _snapHeldDx, _snapHeldDy, moving, others, spacingShapes);
                 _snapHeldDx = step.NextHeldDx;
                 _snapHeldDy = step.NextHeldDy;
                 _snapGuides = DrawingSnapGuides.IsSnapEngaged(_snapHeldDx, _snapHeldDy)

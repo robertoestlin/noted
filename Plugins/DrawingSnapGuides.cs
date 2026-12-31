@@ -20,11 +20,15 @@ internal static class DrawingSnapGuides
         public double End { get; init; }
     }
 
+    /// <param name="otherBounds">Everything the moved shape can line up with.</param>
+    /// <param name="spacingBounds">The shapes to space evenly against. Leave out arrows and lines: their
+    /// bounds cover the gaps between the shapes they connect, which hides those gaps.</param>
     public static (double Dx, double Dy, IReadOnlyList<GuideLine> Guides) AdjustMove(
         double dx,
         double dy,
         Rect movingBounds,
         IReadOnlyList<Rect> otherBounds,
+        IReadOnlyList<Rect> spacingBounds,
         double snapDistance = DefaultSnapDistance)
     {
         if (movingBounds.Width <= 0 && movingBounds.Height <= 0)
@@ -46,10 +50,19 @@ internal static class DrawingSnapGuides
         var snapDy = SnapAlignAxis(proposed, others, vertical: true, snapDistance, guides, hSpan);
 
         proposed = Offset(movingBounds, dx + snapDx, dy + snapDy);
-        var sameRow = others.Where(r => OverlapsVertically(r, proposed)).ToList();
-        var sameColumn = others.Where(r => OverlapsHorizontally(r, proposed)).ToList();
-        var spaceDx = SnapSpacingHorizontal(proposed, sameRow, snapDistance, guides);
-        var spaceDy = SnapSpacingVertical(proposed, sameColumn, snapDistance, guides);
+        var spacingShapes = spacingBounds.Where(r => r.Width > 0.5 || r.Height > 0.5).ToList();
+        var sameRow = spacingShapes.Where(r => OverlapsVertically(r, proposed)).ToList();
+        var sameColumn = spacingShapes.Where(r => OverlapsHorizontally(r, proposed)).ToList();
+        var (spaceDx, horizontalGap) = SnapSpacingHorizontal(proposed, sameRow, snapDistance);
+        var (spaceDy, verticalGap) = SnapSpacingVertical(proposed, sameColumn, snapDistance);
+
+        // Measure from where the shape ends up and not from the mouse, so that all the equal gaps
+        // stay marked for as long as the shape sticks.
+        var snapped = Offset(proposed, spaceDx, spaceDy);
+        if (horizontalGap is { } hGap)
+            AddMatchingHorizontalSpacingGuides(sameRow.Append(snapped).OrderBy(r => r.Left).ToList(), hGap, guides);
+        if (verticalGap is { } vGap)
+            AddMatchingVerticalSpacingGuides(sameColumn.Append(snapped).OrderBy(r => r.Top).ToList(), vGap, guides);
 
         return (dx + snapDx + spaceDx, dy + snapDy + spaceDy, guides);
     }
@@ -72,6 +85,7 @@ internal static class DrawingSnapGuides
         double heldDy,
         Rect movingBounds,
         IReadOnlyList<Rect> otherBounds,
+        IReadOnlyList<Rect> spacingBounds,
         double snapDistance = DefaultSnapDistance)
     {
         if (Math.Sign(rawDx) != 0 && Math.Sign(heldDx) != 0 && Math.Sign(rawDx) != Math.Sign(heldDx))
@@ -81,7 +95,7 @@ internal static class DrawingSnapGuides
 
         var intentDx = rawDx + heldDx;
         var intentDy = rawDy + heldDy;
-        var (snappedDx, snappedDy, guides) = AdjustMove(intentDx, intentDy, movingBounds, otherBounds, snapDistance);
+        var (snappedDx, snappedDy, guides) = AdjustMove(intentDx, intentDy, movingBounds, otherBounds, spacingBounds, snapDistance);
         var nextHeldDx = intentDx - snappedDx;
         var nextHeldDy = intentDy - snappedDy;
         return (snappedDx, snappedDy, nextHeldDx, nextHeldDy, guides);
@@ -222,7 +236,8 @@ internal static class DrawingSnapGuides
         public Rect Second { get; init; }
     }
 
-    private static double SnapSpacingHorizontal(Rect proposed, List<Rect> others, double snapDistance, List<GuideLine> guides)
+    /// <summary>Returns how far to move, and the gap size that was matched (null when nothing is near).</summary>
+    private static (double Delta, double? Gap) SnapSpacingHorizontal(Rect proposed, List<Rect> others, double snapDistance)
     {
         var sorted = others.OrderBy(r => r.Left).ToList();
         var gaps = new List<GapPair>();
@@ -234,18 +249,18 @@ internal static class DrawingSnapGuides
         }
 
         double? bestDx = null;
-        GapPair? matched = null;
+        double? matched = null;
         foreach (var gap in gaps)
         {
             var before = bestDx;
             ConsiderSnap(proposed.Left, gap.First.Right + gap.Size, snapDistance, ref bestDx);
-            if (bestDx != before) matched = gap;
+            if (bestDx != before) matched = gap.Size;
             before = bestDx;
             ConsiderSnap(proposed.Left, gap.Second.Right + gap.Size, snapDistance, ref bestDx);
-            if (bestDx != before) matched = gap;
+            if (bestDx != before) matched = gap.Size;
             before = bestDx;
             ConsiderSnap(proposed.Left, gap.Second.Left - gap.Size - proposed.Width, snapDistance, ref bestDx);
-            if (bestDx != before) matched = gap;
+            if (bestDx != before) matched = gap.Size;
         }
 
         var allHorizontal = others.Append(proposed).OrderBy(r => r.Left).ToList();
@@ -261,24 +276,15 @@ internal static class DrawingSnapGuides
                 && (bestDx == null || Math.Abs(tripleDelta) < Math.Abs(bestDx.Value)))
             {
                 bestDx = tripleDelta;
-                matched = null;
-                AddMatchingHorizontalSpacingGuides(allHorizontal, g1, guides);
+                matched = g1;
             }
         }
 
-        if (bestDx != null)
-        {
-            guides.RemoveAll(g => g.IsSpacing && !g.IsVertical);
-            var referenceGap = matched?.Size
-                ?? FindReferenceHorizontalGap(allHorizontal);
-            if (referenceGap >= 1)
-                AddMatchingHorizontalSpacingGuides(allHorizontal, referenceGap.Value, guides);
-        }
-
-        return bestDx ?? 0;
+        return (bestDx ?? 0, matched);
     }
 
-    private static double SnapSpacingVertical(Rect proposed, List<Rect> others, double snapDistance, List<GuideLine> guides)
+    /// <summary>Returns how far to move, and the gap size that was matched (null when nothing is near).</summary>
+    private static (double Delta, double? Gap) SnapSpacingVertical(Rect proposed, List<Rect> others, double snapDistance)
     {
         var sorted = others.OrderBy(r => r.Top).ToList();
         var gaps = new List<GapPair>();
@@ -290,18 +296,18 @@ internal static class DrawingSnapGuides
         }
 
         double? bestDy = null;
-        GapPair? matched = null;
+        double? matched = null;
         foreach (var gap in gaps)
         {
             var before = bestDy;
             ConsiderSnap(proposed.Top, gap.First.Bottom + gap.Size, snapDistance, ref bestDy);
-            if (bestDy != before) matched = gap;
+            if (bestDy != before) matched = gap.Size;
             before = bestDy;
             ConsiderSnap(proposed.Top, gap.Second.Bottom + gap.Size, snapDistance, ref bestDy);
-            if (bestDy != before) matched = gap;
+            if (bestDy != before) matched = gap.Size;
             before = bestDy;
             ConsiderSnap(proposed.Top, gap.Second.Top - gap.Size - proposed.Height, snapDistance, ref bestDy);
-            if (bestDy != before) matched = gap;
+            if (bestDy != before) matched = gap.Size;
         }
 
         var allVertical = others.Append(proposed).OrderBy(r => r.Top).ToList();
@@ -317,21 +323,11 @@ internal static class DrawingSnapGuides
                 && (bestDy == null || Math.Abs(tripleDelta) < Math.Abs(bestDy.Value)))
             {
                 bestDy = tripleDelta;
-                matched = null;
-                AddMatchingVerticalSpacingGuides(allVertical, g1, guides);
+                matched = g1;
             }
         }
 
-        if (bestDy != null)
-        {
-            guides.RemoveAll(g => g.IsSpacing && g.IsVertical);
-            var referenceGap = matched?.Size
-                ?? FindReferenceVerticalGap(allVertical);
-            if (referenceGap >= 1)
-                AddMatchingVerticalSpacingGuides(allVertical, referenceGap.Value, guides);
-        }
-
-        return bestDy ?? 0;
+        return (bestDy ?? 0, matched);
     }
 
     private static bool ConsiderSnap(double edge, double target, double snapDistance, ref double? bestDelta)
@@ -343,44 +339,38 @@ internal static class DrawingSnapGuides
         return true;
     }
 
-    private static double? FindReferenceHorizontalGap(List<Rect> sortedByLeft)
-    {
-        for (var i = 0; i < sortedByLeft.Count - 1; i++)
-        {
-            var g = sortedByLeft[i + 1].Left - sortedByLeft[i].Right;
-            if (g >= 1) return g;
-        }
-        return null;
-    }
-
-    private static double? FindReferenceVerticalGap(List<Rect> sortedByTop)
-    {
-        for (var i = 0; i < sortedByTop.Count - 1; i++)
-        {
-            var g = sortedByTop[i + 1].Top - sortedByTop[i].Bottom;
-            if (g >= 1) return g;
-        }
-        return null;
-    }
-
     private static void AddMatchingHorizontalSpacingGuides(List<Rect> sortedByLeft, double referenceGap, List<GuideLine> guides)
     {
+        var matching = new List<(Rect First, Rect Second)>();
         for (var i = 0; i < sortedByLeft.Count - 1; i++)
         {
             var gap = sortedByLeft[i + 1].Left - sortedByLeft[i].Right;
             if (gap >= 1 && Math.Abs(gap - referenceGap) <= GapMatchTolerance)
-                AddHorizontalSpacingGuide(guides, sortedByLeft[i], sortedByLeft[i + 1]);
+                matching.Add((sortedByLeft[i], sortedByLeft[i + 1]));
         }
+
+        // One gap on its own is not equal to anything.
+        if (matching.Count < 2)
+            return;
+        foreach (var (first, second) in matching)
+            AddHorizontalSpacingGuide(guides, first, second);
     }
 
     private static void AddMatchingVerticalSpacingGuides(List<Rect> sortedByTop, double referenceGap, List<GuideLine> guides)
     {
+        var matching = new List<(Rect First, Rect Second)>();
         for (var i = 0; i < sortedByTop.Count - 1; i++)
         {
             var gap = sortedByTop[i + 1].Top - sortedByTop[i].Bottom;
             if (gap >= 1 && Math.Abs(gap - referenceGap) <= GapMatchTolerance)
-                AddVerticalSpacingGuide(guides, sortedByTop[i], sortedByTop[i + 1]);
+                matching.Add((sortedByTop[i], sortedByTop[i + 1]));
         }
+
+        // One gap on its own is not equal to anything.
+        if (matching.Count < 2)
+            return;
+        foreach (var (first, second) in matching)
+            AddVerticalSpacingGuide(guides, first, second);
     }
 
     private static void AddHorizontalSpacingGuide(List<GuideLine> guides, Rect leftObject, Rect rightObject)
