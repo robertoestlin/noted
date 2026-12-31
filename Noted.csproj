@@ -45,4 +45,6 @@
     </Content>
   </ItemGroup>
 
+  <Import Project="GitBranch.targets" />
+
 </Project>

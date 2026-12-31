@@ -1,0 +1,36 @@
+<Project>
+
+  <!--
+    Puts the branch and short commit hash in the assembly when building from another branch than main,
+    so the footer can show them. The files in .git are read directly, since git may not be installed on
+    Windows, and worktrees made from WSL have /mnt/c/ paths that Windows can't open.
+    Anything missing (no .git, detached HEAD) just leaves the values empty.
+  -->
+  <PropertyGroup>
+    <_GitDir>$(MSBuildThisFileDirectory).git</_GitDir>
+    <!-- In a worktree .git is a file that points to the real folder. -->
+    <_GitLink Condition="Exists('$(_GitDir)') And !Exists('$(_GitDir)/HEAD')">$([System.IO.File]::ReadAllText('$(_GitDir)').Trim())</_GitLink>
+    <_GitLink Condition="'$(_GitLink)' != ''">$([System.Text.RegularExpressions.Regex]::Replace('$(_GitLink)', '^gitdir:\s*', ''))</_GitLink>
+    <_GitLink Condition="'$(OS)' == 'Windows_NT' And '$(_GitLink)' != ''">$([System.Text.RegularExpressions.Regex]::Replace('$(_GitLink)', '^/mnt/([a-z])/', '$1:/'))</_GitLink>
+    <_GitDir Condition="'$(_GitLink)' != ''">$([System.IO.Path]::Combine('$(MSBuildThisFileDirectory)', '$(_GitLink)'))</_GitDir>
+
+    <_GitCommonDir>$(_GitDir)</_GitCommonDir>
+    <_GitCommonDir Condition="Exists('$(_GitDir)/commondir')">$([System.IO.Path]::Combine('$(_GitDir)', $([System.IO.File]::ReadAllText('$(_GitDir)/commondir').Trim())))</_GitCommonDir>
+
+    <_GitHead Condition="Exists('$(_GitDir)/HEAD')">$([System.IO.File]::ReadAllText('$(_GitDir)/HEAD').Trim())</_GitHead>
+    <_GitBranch Condition="$(_GitHead.StartsWith('ref: refs/heads/'))">$(_GitHead.Substring(16))</_GitBranch>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_GitBranch)' != '' And '$(_GitBranch)' != 'main'">
+    <_GitCommit Condition="Exists('$(_GitCommonDir)/refs/heads/$(_GitBranch)')">$([System.IO.File]::ReadAllText('$(_GitCommonDir)/refs/heads/$(_GitBranch)').Trim())</_GitCommit>
+    <!-- git gc moves refs from their own files into packed-refs. -->
+    <_GitCommit Condition="'$(_GitCommit)' == '' And Exists('$(_GitCommonDir)/packed-refs')">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(_GitCommonDir)/packed-refs')), '[0-9a-f]{40}(?= refs/heads/$([System.Text.RegularExpressions.Regex]::Escape('$(_GitBranch)'))\s)').Value)</_GitCommit>
+    <_GitCommit Condition="$(_GitCommit.Length) &gt; 7">$(_GitCommit.Substring(0, 7))</_GitCommit>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(_GitBranch)' != '' And '$(_GitBranch)' != 'main'">
+    <AssemblyMetadata Include="GitBranch" Value="$(_GitBranch)" />
+    <AssemblyMetadata Include="GitCommit" Value="$(_GitCommit)" />
+  </ItemGroup>
+
+</Project>

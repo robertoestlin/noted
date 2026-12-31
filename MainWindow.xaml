@@ -386,6 +386,11 @@
             <TextBlock Text="0.99.0-alpha"
                        Foreground="{services:ThemeBrush #666}"
                        FontSize="11"/>
+            <TextBlock x:Name="BuildBranchIndicator"
+                       Margin="8,0,0,0"
+                       Foreground="{services:ThemeBrush #666}"
+                       FontSize="11"
+                       Visibility="Collapsed"/>
         </StackPanel>
 
         <Border x:Name="MessageOverlay"

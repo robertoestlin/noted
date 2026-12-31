@@ -7,6 +7,20 @@ public static class NotedAppVersion
 {
     public static string Current { get; } = ReadVersion();
 
+    /// <summary>Branch and short commit hash, or null when built from main (see <c>GitBranch.targets</c>).</summary>
+    public static string? Branch { get; } = ReadBranch();
+
+    static string? ReadBranch()
+    {
+        var metadata = Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>().ToList();
+        var branch = metadata.FirstOrDefault(m => m.Key == "GitBranch")?.Value;
+        if (string.IsNullOrEmpty(branch))
+            return null;
+
+        var commit = metadata.FirstOrDefault(m => m.Key == "GitCommit")?.Value;
+        return string.IsNullOrEmpty(commit) ? branch : $"{branch} {commit}";
+    }
+
     static string ReadVersion()
     {
         var asm = Assembly.GetExecutingAssembly();

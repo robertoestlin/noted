@@ -1322,6 +1322,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         if (DataFolder.IsCustom)
             Title = $"Noted TEST - {DataFolder.Current}";
+        if (NotedAppVersion.Branch is { } branch)
+        {
+            BuildBranchIndicator.Text = branch;
+            BuildBranchIndicator.Visibility = Visibility.Visible;
+        }
         RunStartupVersionProbeSnapshotAndLog();
         // Theme brushes change by themselves; the line colors have to be worked out again.
         AppTheme.Changed += ApplyColorThemeToOpenEditors;
