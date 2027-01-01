@@ -1429,6 +1429,7 @@ public partial class MainWindow : Window
             resolvedId = string.Empty;
 
         var editor = CreateEditor();
+        ApplyFridayBackgroundToEditor(editor);
         if (content != null)
             editor.Text = content;
         else
@@ -1587,7 +1588,7 @@ public partial class MainWindow : Window
         PlainTextClipboard.Attach(editor);
         AttachSpreadsheetEditorChrome(editor);
         editor.ContextMenu = BuildEditorContextMenu(editor);
-        ApplyFridayBackgroundToEditor(editor);
+        SetEditorBackground(editor, ThemeBrushes.White);
         ApplyVisualLineWrapSettings(editor);
         return editor;
     }
@@ -4309,12 +4310,17 @@ public partial class MainWindow : Window
         return null;
     }
 
+    /// <summary>Only for short-term tabs: long-term and documentation pages keep the plain background.</summary>
     private void ApplyFridayBackgroundToEditor(TextEditor editor)
     {
         var background = ShouldUseFridayBackground() && GetFridayBackgroundBrush() is Brush fridayBrush
             ? fridayBrush
             : ThemeBrushes.White;
+        SetEditorBackground(editor, background);
+    }
 
+    private static void SetEditorBackground(TextEditor editor, Brush background)
+    {
         editor.Background = background;
         editor.TextArea.Background = background;
         editor.TextArea.TextView.InvalidateVisual();

@@ -33,4 +33,5 @@
 - Choose which end of an arrow has the head: none, left, right or both (top or bottom on steep arrows). It works on several arrows at once and can be undone, and the head no longer switches ends by itself. Press E to step through them: the way the arrow was drawn, both ends, the opposite way and none.
 - Rectangles and domains have two more points on each side where arrows can attach. The points of the shape closest to the pointer are shown while you draw an arrow or move one of its ends.
 - Ctrl+C and Ctrl+V copy and paste text while you edit text in a drawing, also between shapes and other programs.
+- The Fredagsparty background is only shown in short-term notes, not in long-term notes or documentation.
 - Fixes for large drawings and for drawings on long-term and documentation pages.
