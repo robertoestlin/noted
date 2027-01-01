@@ -4863,6 +4863,9 @@ internal sealed partial class DrawingWindow : Window
             e.Handled = true;
             return;
         }
+        // Where text can be typed, copy and paste are about the text, not the shapes.
+        if (ctrl && e.Key is (Key.C or Key.V) && Keyboard.FocusedElement is TextBox) return;
+
         if (ctrl && e.Key == Key.C)
         {
             CopySelection();
@@ -5323,7 +5326,9 @@ internal sealed partial class DrawingWindow : Window
             }
         }
 
-        _canvas.Focus();
+        // The canvas itself can't have focus. Without this a box in the side panel could keep it,
+        // and get the keys meant for the shapes.
+        Focus();
 
         if (_tool == Tool.Select)
         {
