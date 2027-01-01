@@ -24,7 +24,7 @@
 - Project Line Counter shows ignored files and files that were not counted in separate lists.
 - Project Line Counter skips `node_modules`, `.next` and `.git` in web projects and counts `.mjs`. It never counts `package-lock.json`, and the window no longer freezes while counting.
 - The task panel is open by default in new installs. If you have closed it, it stays closed.
-- Moving a shape in a drawing shows the center guide together with the top and bottom guides when shapes have the same size.
+- Moving a shape in a drawing shows only the center guide when it is centered on a shape of the same size. An outer guide is also shown when it lines up with a shape that isn't centered.
 - Even spacing in drawings also works when arrows or lines run past the gaps between the shapes. All the equal gaps stay marked while the shape sticks.
 - Text on steep arrows is horizontal again. Each arrow has a text direction (Automatic, Follow arrow or Horizontal) and a position in percent along the arrow. The line ends closer to the text on sloped arrows.
 - Choose which end of an arrow has the head: none, left, right or both (top or bottom on steep arrows). It works on several arrows at once and can be undone, and the head no longer switches ends by itself.

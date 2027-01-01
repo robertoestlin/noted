@@ -166,11 +166,12 @@ internal static class DrawingSnapGuides
                 (proposed.Right, AlignEdgeKind.Max),
             ];
 
-        var matches = new List<(double Delta, double Target, AlignEdgeKind Kind)>();
+        var matches = new List<(double Delta, double Target, AlignEdgeKind Kind, int Other)>();
         foreach (var (edge, movingKind) in movingEdges)
         {
-            foreach (var r in others)
+            for (var i = 0; i < others.Count; i++)
             {
+                var r = others[i];
                 (double Pos, AlignEdgeKind Kind)[] targets = vertical
                     ?
                     [
@@ -192,7 +193,7 @@ internal static class DrawingSnapGuides
 
                     var delta = target - edge;
                     if (Math.Abs(delta) <= snapDistance)
-                        matches.Add((delta, target, movingKind));
+                        matches.Add((delta, target, movingKind, i));
                 }
             }
         }
@@ -200,8 +201,8 @@ internal static class DrawingSnapGuides
         if (matches.Count == 0)
             return 0;
 
-        // Shapes of the same size line up at top, center and bottom at once, so show every line that
-        // fits the chosen position and not just one. Centers win when the matches are this close.
+        // Shapes of the same size line up at top, center and bottom at once. Centers win when the
+        // matches are this close.
         var nearest = matches.Min(m => Math.Abs(m.Delta));
         var best = matches
             .Where(m => Math.Abs(m.Delta) - nearest <= SameAlignmentTolerance)
@@ -209,11 +210,19 @@ internal static class DrawingSnapGuides
             .ThenBy(m => Math.Abs(m.Delta))
             .First();
 
+        var aligned = matches
+            .Where(m => Math.Abs(m.Delta - best.Delta) <= SameAlignmentTolerance)
+            .OrderBy(m => Math.Abs(m.Delta - best.Delta))
+            .ToList();
+
+        // An outer line only adds something when it marks a shape that isn't centered as well.
+        var centered = aligned.Where(m => m.Kind == AlignEdgeKind.Mid).Select(m => m.Other).ToHashSet();
+        var shown = aligned
+            .Where(m => m.Kind == AlignEdgeKind.Mid || !centered.Contains(m.Other));
+
         var positions = new List<double>();
-        foreach (var match in matches.OrderBy(m => Math.Abs(m.Delta - best.Delta)))
+        foreach (var match in shown)
         {
-            if (Math.Abs(match.Delta - best.Delta) > SameAlignmentTolerance)
-                break;
             if (positions.Any(p => Math.Abs(p - match.Target) <= 2 * SameAlignmentTolerance))
                 continue;
             positions.Add(match.Target);
