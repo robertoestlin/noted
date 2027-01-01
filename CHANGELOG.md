@@ -38,7 +38,9 @@
 - If the last saved file is damaged, Noted opens the newest one that can be read and tells you, instead of starting empty. Notes are also written so that a crash or power cut can't leave half a file.
 - The cloud copy includes long-term notes, documentation, closed tabs, standup notes and the editable drawings.
 - Long-term notes, documentation and images follow along when you change the backup folder. The old folder is left as it is.
-- Deleted pages and sections in long-term notes can be restored: right-click in the list and choose Restore deleted. The question says when sub-pages are deleted too.
+- Deleted pages and sections in long-term notes can be restored: right-click in the list and choose Restore Deleted. The question says when sub-pages are deleted too.
 - Starting Noted when it is already running shows the open window.
 - The Edit menu and the shortcuts work on the page you see in long-term notes and documentation, and no longer on a hidden tab.
+- Tidier menus with clearer names. Task Panel is now in the View menu, which also marks the workspace you are in, and About is under Help.
+- All keyboard shortcuts are listed in Help > Keyboard Shortcuts.
 - Fixes for large drawings and for drawings on long-term and documentation pages.

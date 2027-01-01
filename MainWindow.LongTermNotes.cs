@@ -367,7 +367,7 @@ public partial class MainWindow
     private ContextMenu BuildLtSectionsRootContextMenu()
     {
         var menu = new ContextMenu();
-        var addSection = new MenuItem { Header = "Add section..." };
+        var addSection = new MenuItem { Header = "Add Section..." };
         addSection.Click += (_, _) => PromptAddLtSection(parent: null);
         menu.Items.Add(addSection);
         AddRestoreDeletedLtItem(menu);
@@ -379,12 +379,12 @@ public partial class MainWindow
         var menu = new ContextMenu();
         if (!isSubSection)
         {
-            var addSub = new MenuItem { Header = "Add sub-section..." };
+            var addSub = new MenuItem { Header = "Add Sub-Section..." };
             addSub.Click += (_, _) => PromptAddLtSection(parent: section);
             menu.Items.Add(addSub);
             menu.Items.Add(new Separator());
         }
-        var addPage = new MenuItem { Header = "Add page..." };
+        var addPage = new MenuItem { Header = "Add Page..." };
         addPage.Click += (_, _) => PromptAddLtPage(section, parentPage: null);
         menu.Items.Add(addPage);
         menu.Items.Add(new Separator());
@@ -464,7 +464,7 @@ public partial class MainWindow
         var menu = new ContextMenu();
         var addPage = new MenuItem
         {
-            Header = "Add page...",
+            Header = "Add Page...",
             IsEnabled = _ltCurrentSection != null
         };
         addPage.Click += (_, _) =>
@@ -482,7 +482,7 @@ public partial class MainWindow
         var menu = new ContextMenu();
         if (!isSubPage)
         {
-            var addSub = new MenuItem { Header = "Add sub-page..." };
+            var addSub = new MenuItem { Header = "Add Sub-Page..." };
             addSub.Click += (_, _) => PromptAddLtPage(_ltCurrentSection!, parentPage: page);
             menu.Items.Add(addSub);
             menu.Items.Add(new Separator());

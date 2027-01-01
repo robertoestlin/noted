@@ -215,6 +215,14 @@ public partial class MainWindow
         if (SeparatorBeforeSelectionActions != null)
             SeparatorBeforeSelectionActions.Visibility = showSelectionActionsMenu ? Visibility.Visible : Visibility.Collapsed;
 
+        MenuItemShortTermNotes.IsChecked = isShortTerm;
+        MenuItemLongTermNotes.IsChecked = _appMode == AppMode.LongTerm;
+        MenuItemDocumentation.IsChecked = _appMode == AppMode.Documentation;
+
+        // These work on the text that is shown, which is a page in the other workspaces.
+        MenuItemExport.Header = isShortTerm ? "Ex_port Tab..." : "Ex_port Page...";
+        MenuItemCopyText.Header = isShortTerm ? "Copy Tab _Text" : "Copy Page _Text";
+
         // Tab-bound menu items
         if (MenuItemNewTab != null)            MenuItemNewTab.IsEnabled = isShortTerm;
         if (MenuItemCloseTab != null)          MenuItemCloseTab.IsEnabled = isShortTerm;

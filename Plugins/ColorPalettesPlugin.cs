@@ -36,7 +36,7 @@ internal sealed class ColorPalettesWindow : Window
     {
         _service = new ColorPaletteService(ColorPaletteService.SharedBackupFolder);
 
-        Title = "Color palettes";
+        Title = "Color Palettes";
         Width = 720;
         Height = 500;
         MinWidth = 600;

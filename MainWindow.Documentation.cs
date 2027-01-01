@@ -292,7 +292,7 @@ public partial class MainWindow
     private ContextMenu BuildDocRootContextMenu()
     {
         var menu = new ContextMenu();
-        var addSection = new MenuItem { Header = "Add section..." };
+        var addSection = new MenuItem { Header = "Add Section..." };
         addSection.Click += (_, _) => PromptAddDocNode(parent: null, kind: DocNodeKind.Section);
         menu.Items.Add(addSection);
         return menu;
@@ -304,19 +304,19 @@ public partial class MainWindow
         switch (node.Kind)
         {
             case DocNodeKind.Section:
-                AddMenuItem(menu, "Add sub-section...",
+                AddMenuItem(menu, "Add Sub-Section...",
                     () => PromptAddDocNode(parent: node, kind: DocNodeKind.SubSection));
-                AddMenuItem(menu, "Add page...",
+                AddMenuItem(menu, "Add Page...",
                     () => PromptAddDocNode(parent: node, kind: DocNodeKind.Page));
                 menu.Items.Add(new Separator());
                 break;
             case DocNodeKind.SubSection:
-                AddMenuItem(menu, "Add page...",
+                AddMenuItem(menu, "Add Page...",
                     () => PromptAddDocNode(parent: node, kind: DocNodeKind.Page));
                 menu.Items.Add(new Separator());
                 break;
             case DocNodeKind.Page:
-                AddMenuItem(menu, "Add sub-page...",
+                AddMenuItem(menu, "Add Sub-Page...",
                     () => PromptAddDocNode(parent: node, kind: DocNodeKind.SubPage));
                 menu.Items.Add(new Separator());
                 break;

@@ -111,7 +111,7 @@ internal sealed class ImageToColorWindow : Window
 
     public ImageToColorWindow()
     {
-        Title = "Image to color";
+        Title = "Image to Color";
         Width = 820;
         Height = 640;
         MinWidth = 560;

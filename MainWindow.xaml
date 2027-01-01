@@ -220,17 +220,17 @@
             </Border>
             <Menu DockPanel.Dock="Top">
                 <MenuItem Header="_File">
-                    <MenuItem x:Name="MenuItemNewTab" Header="_New" InputGestureText="Ctrl+N / Ctrl+T" Click="MenuNew_Click"/>
+                    <MenuItem x:Name="MenuItemNewTab" Header="_New Tab" InputGestureText="Ctrl+N / Ctrl+T" Click="MenuNew_Click"/>
                     <Separator/>
-                    <MenuItem Header="_Open file" Click="MenuOpenFile_Click"/>
+                    <MenuItem Header="_Open File" Click="MenuOpenFile_Click"/>
                     <Separator/>
-                    <MenuItem Header="Export to file..." Click="MenuExportToFile_Click"/>
-                    <MenuItem Header="Copy file content">
-                        <MenuItem Header="Copy without assignees" Click="MenuCopyFileContentWithoutAssignees_Click"/>
-                        <MenuItem Header="Copy with assignees" Click="MenuCopyFileContentWithAssignees_Click"/>
+                    <MenuItem x:Name="MenuItemExport" Header="Ex_port Tab..." Click="MenuExportToFile_Click"/>
+                    <MenuItem x:Name="MenuItemCopyText" Header="Copy Tab _Text">
+                        <MenuItem Header="With_out Assignees" Click="MenuCopyFileContentWithoutAssignees_Click"/>
+                        <MenuItem Header="_With Assignees" Click="MenuCopyFileContentWithAssignees_Click"/>
                     </MenuItem>
                     <Separator/>
-                    <MenuItem Header="Open Last Backup in Code" Click="MenuOpenLastBackup_Click"/>
+                    <MenuItem Header="Open Latest _Backup in VS Code" Click="MenuOpenLastBackup_Click"/>
                     <Separator/>
                     <MenuItem x:Name="MenuItemReopenClosedTab" Header="_Reopen Closed Tab" InputGestureText="Ctrl+Shift+T" Click="MenuReopenClosedTab_Click"/>
                     <Separator/>
@@ -249,8 +249,8 @@
                     <MenuItem Header="_Find + Replace..." InputGestureText="Ctrl+F / Ctrl+H" Click="MenuFindReplace_Click"/>
                     <Separator/>
                     <MenuItem x:Name="MenuItemGoToLine" Header="_Go To Line..." InputGestureText="Ctrl+G" Click="MenuGoToLine_Click"/>
-                    <MenuItem x:Name="MenuItemGoToTab" Header="Go To _Tab..." InputGestureText="Ctrl+P" Click="MenuGoToTab_Click"/>
-                    <MenuItem x:Name="MenuItemTrimTrailingEmptyLines" Header="Trim _Trailing Empty Lines" InputGestureText="Ctrl+Shift+Space" Click="MenuTrimTrailingEmptyLines_Click"/>
+                    <MenuItem x:Name="MenuItemGoToTab" Header="Go To Ta_b..." InputGestureText="Ctrl+P" Click="MenuGoToTab_Click"/>
+                    <MenuItem x:Name="MenuItemTrimTrailingEmptyLines" Header="Trim Trailing _Empty Lines" InputGestureText="Ctrl+Shift+Space" Click="MenuTrimTrailingEmptyLines_Click"/>
                     <Separator x:Name="SeparatorBeforeSelectionActions"/>
                     <MenuItem x:Name="MenuItemSelectionActions" Header="Selection _Actions">
                         <MenuItem x:Name="MenuItemCopySelectionTo"
@@ -266,93 +266,60 @@
                     </MenuItem>
                 </MenuItem>
                 <MenuItem Header="_View">
-                    <MenuItem Header="Short-_Term Notes"
-                              InputGestureText="Win+1"
-                              Click="MenuAppModeShortTerm_Click"/>
-                    <MenuItem Header="_Long-Term Notes"
-                              InputGestureText="Win+2"
-                              Click="MenuAppModeLongTerm_Click"/>
-                    <MenuItem Header="_Documentation"
-                              InputGestureText="Win+3"
-                              Click="MenuAppModeDocumentation_Click"/>
+                    <MenuItem x:Name="MenuItemShortTermNotes" Header="_Short-Term Notes" InputGestureText="Win+1" Click="MenuAppModeShortTerm_Click"/>
+                    <MenuItem x:Name="MenuItemLongTermNotes" Header="_Long-Term Notes" InputGestureText="Win+2" Click="MenuAppModeLongTerm_Click"/>
+                    <MenuItem x:Name="MenuItemDocumentation" Header="_Documentation" InputGestureText="Win+3" Click="MenuAppModeDocumentation_Click"/>
                     <Separator/>
-                    <MenuItem x:Name="MenuItemWrapLongLinesVisually"
-                              Header="_Split Lines Visually"
-                              IsCheckable="True"
-                              Click="MenuWrapLongLinesVisually_Click"/>
-                    <MenuItem x:Name="MenuItemStyledBullets"
-                              Header="Render _Bullet Symbols"
-                              IsCheckable="True"
-                              Click="MenuStyledBullets_Click"/>
-                    <MenuItem x:Name="MenuItemShowSmileys"
-                              Header="Render _Smileys"
-                              IsCheckable="True"
-                              Click="MenuShowSmileys_Click"/>
-                    <MenuItem x:Name="MenuItemRenderStyledTags"
-                              Header="Styled _Tags"
-                              IsCheckable="True"
-                              Click="MenuRenderStyledTags_Click"/>
-                    <MenuItem x:Name="MenuItemShowLineAssignments"
-                              Header="Show line _assignments"
-                              IsCheckable="True"
-                              Click="MenuShowLineAssignments_Click"/>
-                    <MenuItem x:Name="MenuItemShowHorizontalRuler"
-                              Header="Render Horizontal _Dividers"
-                              IsCheckable="True"
-                              Click="MenuShowHorizontalRuler_Click"/>
-                    <MenuItem x:Name="MenuItemShowInlineImages"
-                              Header="Render Inline _Images"
-                              IsCheckable="True"
-                              Click="MenuShowInlineImages_Click"/>
-                    <MenuItem x:Name="MenuItemRenderSpreadsheet"
-                              Header="_Spreadsheet"
-                              IsCheckable="True"
-                              Click="MenuRenderSpreadsheet_Click"/>
+                    <MenuItem x:Name="MenuItemTaskPanel" Header="Task _Panel" InputGestureText="F3" Click="MenuTodoList_Click"/>
+                    <Separator/>
+                    <MenuItem x:Name="MenuItemWrapLongLinesVisually" Header="_Wrap Long Lines" IsCheckable="True" Click="MenuWrapLongLinesVisually_Click"/>
+                    <MenuItem x:Name="MenuItemStyledBullets" Header="Show _Bullet Symbols" IsCheckable="True" Click="MenuStyledBullets_Click"/>
+                    <MenuItem x:Name="MenuItemShowSmileys" Header="Show S_mileys" IsCheckable="True" Click="MenuShowSmileys_Click"/>
+                    <MenuItem x:Name="MenuItemRenderStyledTags" Header="Show Styled _Tags" IsCheckable="True" Click="MenuRenderStyledTags_Click"/>
+                    <MenuItem x:Name="MenuItemShowLineAssignments" Header="Show Line _Assignments" IsCheckable="True" Click="MenuShowLineAssignments_Click"/>
+                    <MenuItem x:Name="MenuItemShowHorizontalRuler" Header="Show _Horizontal Dividers" IsCheckable="True" Click="MenuShowHorizontalRuler_Click"/>
+                    <MenuItem x:Name="MenuItemShowInlineImages" Header="Show Inline _Images" IsCheckable="True" Click="MenuShowInlineImages_Click"/>
+                    <MenuItem x:Name="MenuItemRenderSpreadsheet" Header="Show Spr_eadsheets" IsCheckable="True" Click="MenuRenderSpreadsheet_Click"/>
                 </MenuItem>
                 <MenuItem Header="_Tools">
-                    <MenuItem Header="_Settings" Click="MenuSettings_Click"/>
                     <MenuItem Header="_Tags" Click="MenuTags_Click"/>
                     <MenuItem Header="_Users" Click="MenuUsers_Click"/>
                     <MenuItem Header="Color _Palettes" Click="MenuColorPalettes_Click"/>
+                    <Separator/>
                     <MenuItem x:Name="MenuItemTabCleanup" Header="Tab _Cleanup" Click="MenuTabCleanup_Click"/>
                     <MenuItem x:Name="MenuItemTabSync" Header="Tab S_ync" Click="MenuTabSync_Click"/>
                     <MenuItem x:Name="MenuItemRecoverTabs" Header="_Recover Tabs" Click="MenuRecoverTabs_Click"/>
+                    <Separator/>
+                    <MenuItem Header="_Settings" Click="MenuSettings_Click"/>
                 </MenuItem>
                 <MenuItem Header="_Plugins">
                     <MenuItem Header="_Alarms" Click="MenuAlarms_Click"/>
                     <MenuItem Header="_Base64" Click="MenuBase64_Click"/>
-                    <MenuItem Header="Computer _Statistics" Click="MenuComputerStatistics_Click"/>
+                    <MenuItem Header="_Computer Statistics" Click="MenuComputerStatistics_Click"/>
                     <MenuItem Header="_Drawing" Click="MenuDrawing_Click"/>
-                    <MenuItem Header="_Image">
-                        <MenuItem Header="Image to _Color" Click="MenuImageToColor_Click"/>
-                    </MenuItem>
-                    <MenuItem Header="JS_ON Pretty" Click="MenuJsonPretty_Click"/>
-                    <MenuItem Header="_JWT Decoder" Click="MenuJwtDecoder_Click"/>
+                    <MenuItem Header="_Image to Color" Click="MenuImageToColor_Click"/>
+                    <MenuItem Header="_JSON Pretty" Click="MenuJsonPretty_Click"/>
+                    <MenuItem Header="J_WT Decoder" Click="MenuJwtDecoder_Click"/>
                     <MenuItem Header="_Message Overlay" InputGestureText="Ctrl+O" Click="MenuQuickMessageOverlay_Click"/>
-                    <MenuItem x:Name="MenuItemMidiPlayer" Header="M_IDI Player" InputGestureText="Ctrl+M" Click="MenuMidiPlayer_Click"/>
+                    <MenuItem x:Name="MenuItemMidiPlayer" Header="MIDI P_layer" InputGestureText="Ctrl+M" Click="MenuMidiPlayer_Click"/>
                     <MenuItem Header="Mon_goDB">
                         <MenuItem Header="MongoDB API Get _Token" Click="MenuMongoDbApiGetToken_Click"/>
-                        <MenuItem Header="ObjectId to _Timestamp Converter" Click="MenuMongoObjectIdTimestampConverter_Click"/>
+                        <MenuItem Header="_ObjectId to Timestamp Converter" Click="MenuMongoObjectIdTimestampConverter_Click"/>
                         <MenuItem Header="_SRV DNS Lookup" Click="MenuMongoSrvLookup_Click"/>
                     </MenuItem>
                     <MenuItem Header="_Network">
                         <MenuItem Header="_CIDR Converter" Click="MenuCidrConverter_Click"/>
                         <MenuItem Header="_TXT DNS Lookup" Click="MenuTxtLookup_Click"/>
                     </MenuItem>
-                    <MenuItem Header="Pass_word Generator" Click="MenuPasswordGenerator_Click"/>
-                    <MenuItem Header="_Programming">
-                        <MenuItem Header="_Project Line Counter" Click="MenuProjectLineCounter_Click"/>
-                    </MenuItem>
-                    <MenuItem Header="Safe _Paste Area" Click="MenuSafePasteArea_Click"/>
-                    <MenuItem Header="Sc_ripts" Click="MenuScripts_Click"/>
-                    <MenuItem Header="_Seach Files" Click="MenuSearchFiles_Click"/>
-                    <MenuItem Header="Stan_dup" Click="MenuStandup_Click"/>
-                    <MenuItem x:Name="MenuItemTaskPanel" Header="Task _Panel" InputGestureText="F3" Click="MenuTodoList_Click"/>
-                    <MenuItem Header="Te_xt">
-                        <MenuItem Header="Text _Splitter" Click="MenuTextSplitter_Click"/>
-                    </MenuItem>
-                    <MenuItem Header="Time _Converter" Click="MenuTimeConverter_Click"/>
-                    <MenuItem Header="_Time Reporter" Click="MenuTimeReport_Click"/>
+                    <MenuItem Header="_Password Generator" Click="MenuPasswordGenerator_Click"/>
+                    <MenuItem Header="P_roject Line Counter" Click="MenuProjectLineCounter_Click"/>
+                    <MenuItem Header="Sa_fe Paste Area" Click="MenuSafePasteArea_Click"/>
+                    <MenuItem Header="_Scripts" Click="MenuScripts_Click"/>
+                    <MenuItem Header="S_earch Files" Click="MenuSearchFiles_Click"/>
+                    <MenuItem Header="Stand_up" Click="MenuStandup_Click"/>
+                    <MenuItem Header="Te_xt Splitter" Click="MenuTextSplitter_Click"/>
+                    <MenuItem Header="_Time Converter" Click="MenuTimeConverter_Click"/>
+                    <MenuItem Header="Time Rep_orter" Click="MenuTimeReport_Click"/>
                 </MenuItem>
                 <MenuItem Header="_Useful">
                     <MenuItem Header="_C#">
@@ -365,8 +332,9 @@
                     </MenuItem>
                     <MenuItem Header="_Speed guide.net - Port Details" Click="MenuUsefulSpeedGuideNetPortDetails_Click"/>
                 </MenuItem>
-                <MenuItem Header="_About">
-                    <MenuItem Header="_Info" Click="MenuAboutInfo_Click"/>
+                <MenuItem Header="_Help">
+                    <MenuItem Header="_Keyboard Shortcuts" Click="MenuKeyboardShortcuts_Click"/>
+                    <MenuItem Header="_About Noted" Click="MenuAboutInfo_Click"/>
                 </MenuItem>
             </Menu>
         </DockPanel>

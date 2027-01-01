@@ -2529,15 +2529,15 @@ public partial class MainWindow : Window
     {
         var menu = new ContextMenu();
 
-        var addDocCodeSnippetItem = new MenuItem { Header = "Add code snippet" };
+        var addDocCodeSnippetItem = new MenuItem { Header = "Add Code Snippet" };
         addDocCodeSnippetItem.Click += (_, _) => InsertDocumentationCodeSnippet(editor);
 
-        var removeDocCodeSnippetItem = new MenuItem { Header = "Remove code snippet" };
+        var removeDocCodeSnippetItem = new MenuItem { Header = "Remove Code Snippet" };
         removeDocCodeSnippetItem.Click += (_, _) => RemoveDocumentationCodeSnippet(editor);
 
         var formatJsonItem = new MenuItem { Header = "Format JSON" };
         formatJsonItem.Click += (_, _) => FormatJson(editor, keepOriginal: false);
-        var formatJsonKeepOriginalItem = new MenuItem { Header = "Format JSON (keep original)" };
+        var formatJsonKeepOriginalItem = new MenuItem { Header = "Format JSON (Keep Original)" };
         formatJsonKeepOriginalItem.Click += (_, _) => FormatJson(editor, keepOriginal: true);
         var copySelectionItem = new MenuItem { Header = "Copy Selection To" };
         copySelectionItem.Items.Add(new MenuItem { Header = "(Loading...)", IsEnabled = false });
@@ -2550,7 +2550,7 @@ public partial class MainWindow : Window
         assignLineOwnerItem.Click += (_, _) => AssignSelectedLines(editor);
         var clearLineOwnerItem = new MenuItem { Header = "Clear Selected Line Assignment(s)" };
         clearLineOwnerItem.Click += (_, _) => ClearSelectedLineAssignments(editor);
-        var bulletInfoItem = new MenuItem { Header = "Bullet stats" };
+        var bulletInfoItem = new MenuItem { Header = "Bullet Stats" };
         bulletInfoItem.Click += (_, _) => ShowBulletInfoAtCaret(editor);
         var copyImageItem = new MenuItem { Header = "Copy Image" };
         copyImageItem.Click += (_, _) => CopyInlineImageToClipboard(editor);
@@ -2558,28 +2558,28 @@ public partial class MainWindow : Window
         resetImageSizeItem.Click += (_, _) => ResetInlineImageSizeToOriginal(editor);
         var openImageFolderItem = new MenuItem { Header = "Show Image in Folder" };
         openImageFolderItem.Click += (_, _) => ShowInlineImageInFolder(editor);
-        var editDrawingItem = new MenuItem { Header = "Edit drawing" };
+        var editDrawingItem = new MenuItem { Header = "Edit Drawing" };
         editDrawingItem.Click += (_, _) => EditDrawingAtCaret(editor);
         var openedBelowText = false;
-        var createDrawingItem = new MenuItem { Header = "Create drawing" };
+        var createDrawingItem = new MenuItem { Header = "Create Drawing" };
         createDrawingItem.Click += (_, _) => CreateDrawingAtClick(editor, openedBelowText);
-        var exportDrawingsItem = new MenuItem { Header = "Export drawings…" };
+        var exportDrawingsItem = new MenuItem { Header = "Export Drawings..." };
         exportDrawingsItem.Click += (_, _) => ShowExportDrawingsDialog(editor);
 
-        var drawingsGridSubmenu = new MenuItem { Header = "Drawings on this page" };
-        var showGridAllItem = new MenuItem { Header = "Show grid in all drawings" };
+        var drawingsGridSubmenu = new MenuItem { Header = "Drawings on This Page" };
+        var showGridAllItem = new MenuItem { Header = "Show Grid in All Drawings" };
         showGridAllItem.Click += (_, _) => BulkSetGridAndReport(editor, gridOn: true);
-        var hideGridAllItem = new MenuItem { Header = "Hide grid in all drawings" };
+        var hideGridAllItem = new MenuItem { Header = "Hide Grid in All Drawings" };
         hideGridAllItem.Click += (_, _) => BulkSetGridAndReport(editor, gridOn: false);
         drawingsGridSubmenu.Items.Add(showGridAllItem);
         drawingsGridSubmenu.Items.Add(hideGridAllItem);
 
         var sepSpreadsheet = new Separator();
-        var addSpreadsheetItem = new MenuItem { Header = "Add spreadsheet" };
+        var addSpreadsheetItem = new MenuItem { Header = "Add Spreadsheet" };
         addSpreadsheetItem.Click += (_, _) => InsertSpreadsheetSection(editor);
-        var removeSpreadsheetItem = new MenuItem { Header = "Remove spreadsheet" };
+        var removeSpreadsheetItem = new MenuItem { Header = "Remove Spreadsheet" };
         removeSpreadsheetItem.Click += (_, _) => RemoveSpreadsheetSection(editor);
-        var editSpreadsheetItem = new MenuItem { Header = "Edit spreadsheet" };
+        var editSpreadsheetItem = new MenuItem { Header = "Edit Spreadsheet" };
         editSpreadsheetItem.Click += (_, _) => ShowSpreadsheetEditDialog(editor);
 
         menu.Items.Add(addDocCodeSnippetItem);

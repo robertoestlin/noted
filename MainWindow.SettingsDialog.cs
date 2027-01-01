@@ -866,7 +866,7 @@ public partial class MainWindow
         };
         var chkWrapLongLinesVisually = new CheckBox
         {
-            Content = "Split lines visually",
+            Content = "Wrap long lines",
             IsChecked = _wrapLongLinesVisually,
             Margin = new Thickness(0, 0, 0, 6)
         };

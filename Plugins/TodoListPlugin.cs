@@ -370,6 +370,7 @@ public partial class MainWindow
             return;
 
         bool show = _todoPanelVisible && IsTabModeActive();
+        MenuItemTaskPanel.IsChecked = show;
 
         TodoPanelColumn.Width = show ? new GridLength(1, GridUnitType.Auto) : new GridLength(0);
         TodoPanelBorder.MinWidth = show ? _taskPanelMinWidthPx : 0;

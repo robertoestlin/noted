@@ -11,7 +11,7 @@ namespace Noted;
 /// <summary>Deleted long-term pages and sections are kept in <c>notebooks/deleted</c> and can be restored from the right-click menus.</summary>
 public partial class MainWindow
 {
-    private const string RestoreDeletedHint = "You can get it back: right-click in the list and choose Restore deleted.";
+    private const string RestoreDeletedHint = "You can get it back: right-click in the list and choose Restore Deleted.";
 
     /// <summary>Saves the item before it is deleted. Returns false, after telling the user, when it couldn't be saved.</summary>
     private bool TryKeepDeletedLtItem(DeletedLtItem item)
@@ -42,7 +42,7 @@ public partial class MainWindow
 
     private void AddRestoreDeletedLtItem(ContextMenu menu)
     {
-        var restore = new MenuItem { Header = "Restore deleted..." };
+        var restore = new MenuItem { Header = "Restore Deleted..." };
         restore.Click += (_, _) => ShowRestoreDeletedLtDialog();
         menu.Items.Add(new Separator());
         menu.Items.Add(restore);
@@ -53,14 +53,14 @@ public partial class MainWindow
         var deleted = _longTermNotesService.LoadDeleted(_backupFolder);
         if (deleted.Count == 0)
         {
-            MessageBox.Show(this, "There are no deleted pages or sections.", "Restore deleted",
+            MessageBox.Show(this, "There are no deleted pages or sections.", "Restore Deleted",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         var dlg = new Window
         {
-            Title = "Restore deleted",
+            Title = "Restore Deleted",
             Width = 560,
             Height = 380,
             MinWidth = 400,
