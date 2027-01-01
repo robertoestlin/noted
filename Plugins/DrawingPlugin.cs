@@ -197,10 +197,10 @@ public partial class MainWindow
                 || File.Exists(Path.Combine(drawingsFolder, Path.ChangeExtension(candidate, ".json"))));
 
         var imagePath = Path.Combine(imagesFolder, fileName);
-        File.WriteAllBytes(imagePath, pngBytes);
+        SafeFile.WriteAllBytes(imagePath, pngBytes);
 
         var workspacePath = Path.Combine(drawingsFolder, Path.ChangeExtension(fileName, ".json"));
-        File.WriteAllText(workspacePath, workspaceJson);
+        SafeFile.WriteAllText(workspacePath, workspaceJson);
 
         _inlineImageCache.Remove(fileName);
         return true;
@@ -433,8 +433,8 @@ public partial class MainWindow
 
                 if (string.IsNullOrEmpty(packageId))
                 {
-                    File.WriteAllBytes(Path.Combine(GetBackupImagesFolderPath(), imageName), pngBytes);
-                    File.WriteAllText(Path.Combine(GetDrawingsFolderPath(), workspaceFileName), updatedJson);
+                    SafeFile.WriteAllBytes(Path.Combine(GetBackupImagesFolderPath(), imageName), pngBytes);
+                    SafeFile.WriteAllText(Path.Combine(GetDrawingsFolderPath(), workspaceFileName), updatedJson);
                     _inlineImageCache.Remove(imageName);
                 }
                 else

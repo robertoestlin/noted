@@ -7,15 +7,19 @@ namespace Noted.Services;
 public sealed class BackupService
 {
     public string? GetLatestBackupFilePath(string folder)
+        => GetBackupFilePathsNewestFirst(folder).FirstOrDefault();
+
+    public List<string> GetBackupFilePathsNewestFirst(string folder)
     {
         if (!Directory.Exists(folder))
-            return null;
+            return [];
 
         return Directory.GetFiles(folder, "noted_*.txt")
             .Select(path => new FileInfo(path))
             .OrderByDescending(file => file.LastWriteTimeUtc)
             .ThenByDescending(file => file.FullName, StringComparer.OrdinalIgnoreCase)
-            .FirstOrDefault()?.FullName;
+            .Select(file => file.FullName)
+            .ToList();
     }
 
     public DateTime GetLatestBackupWriteUtcOrMin(string folder)

@@ -15,7 +15,7 @@ public sealed class WindowSettingsStore
         if (ExistingTextEquals(path, newContents))
             return;
 
-        File.WriteAllText(path, newContents);
+        SafeFile.WriteAllText(path, newContents);
     }
 
     static bool ExistingTextEquals(string path, string newContents)
@@ -59,7 +59,7 @@ public sealed class WindowSettingsStore
             // Corrupt/old file → rewrite below.
         }
 
-        File.WriteAllText(path, newContents);
+        SafeFile.WriteAllText(path, newContents);
     }
 
     public void Save<T>(string path, T state, JsonSerializerOptions options)

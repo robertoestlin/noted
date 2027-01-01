@@ -1332,17 +1332,17 @@ public partial class MainWindow : Window
         AppTheme.Changed += ApplyColorThemeToOpenEditors;
 
         // Routed commands -> our handlers
-        CommandBindings.Add(new CommandBinding(ApplicationCommands.New, (_, _) => NewTab()));
-        CommandBindings.Add(new CommandBinding(ApplicationCommands.Close, (_, _) => CloseCurrentTab()));
-        CommandBindings.Add(new CommandBinding(ReopenClosedTabCommand, (_, _) => ReopenLastClosedTab()));
-        CommandBindings.Add(new CommandBinding(RenameTabCommand, (_, _) => ExecuteRenameCurrentTab()));
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.New, (_, _) => InShortTermNotes(NewTab)));
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.Close, (_, _) => InShortTermNotes(CloseCurrentTab)));
+        CommandBindings.Add(new CommandBinding(ReopenClosedTabCommand, (_, _) => InShortTermNotes(ReopenLastClosedTab)));
+        CommandBindings.Add(new CommandBinding(RenameTabCommand, (_, _) => InShortTermNotes(ExecuteRenameCurrentTab)));
         CommandBindings.Add(new CommandBinding(AddBlankLinesCommand, (_, _) => ExecuteAddBlankLines()));
         CommandBindings.Add(new CommandBinding(TrimTrailingEmptyLinesCommand, (_, _) => ExecuteTrimTrailingEmptyLines()));
-        CommandBindings.Add(new CommandBinding(ToggleHighlightCommand, (_, _) => ExecuteToggleHighlight()));
-        CommandBindings.Add(new CommandBinding(ToggleCriticalHighlightCommand, (_, _) => ExecuteToggleCriticalHighlight()));
+        CommandBindings.Add(new CommandBinding(ToggleHighlightCommand, (_, _) => InShortTermNotes(ExecuteToggleHighlight)));
+        CommandBindings.Add(new CommandBinding(ToggleCriticalHighlightCommand, (_, _) => InShortTermNotes(ExecuteToggleCriticalHighlight)));
         CommandBindings.Add(new CommandBinding(GoToLineCommand, (_, _) => ExecuteGoToLine()));
-        CommandBindings.Add(new CommandBinding(GoToTabCommand, (_, _) => ExecuteGoToTab()));
-        CommandBindings.Add(new CommandBinding(SwitchToPreviousTabCommand, (_, _) => ExecuteSwitchToPreviousTab()));
+        CommandBindings.Add(new CommandBinding(GoToTabCommand, (_, _) => InShortTermNotes(ExecuteGoToTab)));
+        CommandBindings.Add(new CommandBinding(SwitchToPreviousTabCommand, (_, _) => InShortTermNotes(ExecuteSwitchToPreviousTab)));
         CommandBindings.Add(new CommandBinding(ToggleTodoPanelCommand, (_, _) => ExecuteToggleTodoPanel()));
         CommandBindings.Add(new CommandBinding(ToggleMidiPlayerCommand, (_, _) => ToggleMidiPlayer()));
         CommandBindings.Add(new CommandBinding(FakeSaveCommand, (_, _) => ExecuteFakeSaveShortcut()));
@@ -3140,8 +3140,7 @@ public partial class MainWindow : Window
     {
         menu.Items.Clear();
 
-        var sourceDoc = sourceEditor == null ? CurrentDoc() : FindDocByEditor(sourceEditor);
-        sourceEditor ??= sourceDoc?.Editor;
+        var sourceDoc = sourceEditor == null ? null : FindDocByEditor(sourceEditor);
         bool hasSelection = sourceEditor != null && !string.IsNullOrEmpty(sourceEditor.SelectedText);
 
         var sendToNewTabItem = new MenuItem
@@ -3206,6 +3205,8 @@ public partial class MainWindow : Window
         string contentWithPadding = selectedText + trailingBlankLines;
 
         var newDoc = CreateTab(content: contentWithPadding);
+        if (!IsTabModeActive())
+            SwitchToMode(AppMode.ShortTerm);
         newDoc.Editor.Select(0, selectedText.Length);
         newDoc.Editor.Focus();
 
@@ -3251,6 +3252,8 @@ public partial class MainWindow : Window
         var destinationTab = GetTab(destinationDoc);
         if (destinationTab != null)
             MainTabControl.SelectedItem = destinationTab;
+        if (!IsTabModeActive())
+            SwitchToMode(AppMode.ShortTerm);
         destinationEditor.Focus();
     }
 
@@ -3609,6 +3612,8 @@ public partial class MainWindow : Window
     private TabItem? GetTab(TabDocument doc)
         => _docs.FirstOrDefault(kv => kv.Value == doc).Key;
 
+    /// <summary>The selected short-term tab, also when another workspace is shown. Use
+    /// <see cref="GetActiveEditorTabDocument"/> for the text that is on screen.</summary>
     private TabDocument? CurrentDoc()
     {
         if (MainTabControl.SelectedItem is TabItem tab && _docs.TryGetValue(tab, out var doc))
@@ -3650,7 +3655,7 @@ public partial class MainWindow : Window
     /// <summary>Writes the current tab to a path chosen by the user; does not rename the tab, bind a path, or clear dirty state.</summary>
     private bool ExportCurrentTabToFile()
     {
-        var doc = CurrentDoc();
+        var doc = GetActiveEditorTabDocument();
         if (doc == null) return false;
 
         var includeAssigneesDialogResult = MessageBox.Show(
@@ -3664,7 +3669,7 @@ public partial class MainWindow : Window
 
         var dlg = new SaveFileDialog
         {
-            FileName = doc.Header,
+            FileName = PreUpgradeBackupService.SanitizeFolderSegment(doc.Header),
             Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*"
         };
         if (dlg.ShowDialog() != true) return false;
@@ -3761,7 +3766,7 @@ public partial class MainWindow : Window
 
     private bool CopyCurrentTabToClipboard(bool includeAssignees)
     {
-        var doc = CurrentDoc();
+        var doc = GetActiveEditorTabDocument();
         if (doc == null)
             return false;
 
@@ -5838,6 +5843,13 @@ public partial class MainWindow : Window
         InputBindings.Add(binding);
     }
 
+    /// <summary>For shortcuts that are about tabs. In the other workspaces the tabs are hidden, and must not change unseen.</summary>
+    private void InShortTermNotes(Action action)
+    {
+        if (IsTabModeActive())
+            action();
+    }
+
     private void ExecuteRenameCurrentTab()
     {
         if (MainTabControl.SelectedItem is TabItem tab)
@@ -5857,7 +5869,7 @@ public partial class MainWindow : Window
 
     private void ExecuteAddBlankLines()
     {
-        var doc = CurrentDoc();
+        var doc = GetActiveEditorTabDocument();
         if (doc == null)
             return;
 
@@ -5867,7 +5879,7 @@ public partial class MainWindow : Window
 
     private void ExecuteTrimTrailingEmptyLines()
     {
-        var doc = CurrentDoc();
+        var doc = GetActiveEditorTabDocument();
         if (doc == null)
             return;
 
@@ -5918,7 +5930,7 @@ public partial class MainWindow : Window
 
     private void ExecuteGoToLine()
     {
-        var doc = CurrentDoc();
+        var doc = GetActiveEditorTabDocument();
         if (doc == null)
             return;
 
@@ -7978,7 +7990,14 @@ public partial class MainWindow : Window
             var removedReferences = _referencedInlineImagesSnapshot
                 .Except(referencedNow, StringComparer.OrdinalIgnoreCase)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            MoveDeletedInlineImagesToArchive(removedReferences, referencedNow);
+            if (removedReferences.Count > 0)
+            {
+                // Long-term pages use the same images folder, so an image moved there is still in use.
+                var stillReferenced = CollectReferencedInlineImageFiles(GetLongTermPageTexts());
+                stillReferenced.UnionWith(referencedNow);
+                removedReferences.ExceptWith(stillReferenced);
+                MoveDeletedInlineImagesToArchive(removedReferences, stillReferenced);
+            }
             _referencedInlineImagesSnapshot = referencedNow;
 
             var sections = new List<BackupBundleService.BackupBundleSection>();
@@ -8051,7 +8070,7 @@ public partial class MainWindow : Window
                 if (!string.IsNullOrWhiteSpace(folder))
                     Directory.CreateDirectory(folder);
 
-                File.WriteAllBytes(path, candidateBytes);
+                SafeFile.WriteAllBytes(path, candidateBytes);
                 PruneBackups();
                 pathForCloudCopy = path;
             }
@@ -8154,6 +8173,8 @@ public partial class MainWindow : Window
                 $"Cloud copy completed with failure in {cloudCopyStopwatch.ElapsedMilliseconds} ms. size={FormatSizeForLog(sourceSizeBytes)}, throughput={FormatThroughputForLog(sourceSizeBytes, cloudCopyStopwatch.Elapsed)}. source='{justSavedBackupPath}', target='{cloudFolder}'");
             return;
         }
+
+        CopyLongTermNotesAndDocumentationToCloud(cloudFolder);
 
         // Sync sidecars (including noted.log) before appending lines for this run, so incremental copy compares pre-log snapshot.
         var extraArtifacts = CopySelectedAdditionalBackupArtifacts(_backupFolder, cloudFolder);
@@ -8358,19 +8379,39 @@ public partial class MainWindow : Window
     private void PruneBackups()
         => _backupService.PruneBackups(_backupFolder, NotedBackupFileNameRegex, MaxBackups);
 
-    /// <summary>Restores all tabs from the most recent backup file, if one exists.</summary>
+    /// <summary>Restores all tabs from the most recent backup file that can be read, if one exists.</summary>
     private void LoadSession()
     {
-        if (!Directory.Exists(_backupFolder)) return;
+        var backups = _backupService.GetBackupFilePathsNewestFirst(_backupFolder);
+        string? latest = null;
+        List<BackupBundleService.BackupBundleSection> sections = [];
+        foreach (var path in backups)
+        {
+            try
+            {
+                sections = _backupBundleService.ParseBundle(
+                    _backupBundleService.ReadBundleText(path), MetadataPrefix, OrderPrefix);
+            }
+            catch
+            {
+                sections = [];
+            }
 
-        var latest = GetLatestBackupFilePath(_backupFolder);
-        if (latest == null) return;
+            // Every backup has at least one tab, so a file without any is damaged.
+            if (sections.Count > 0)
+            {
+                latest = path;
+                break;
+            }
+        }
+
+        if (backups.Count > 0 && latest != backups[0])
+            ReportUnreadableBackup(backups[0], latest);
+        if (latest == null)
+            return;
 
         try
         {
-            var text = _backupBundleService.ReadBundleText(latest);
-            var sections = _backupBundleService.ParseBundle(text, MetadataPrefix, OrderPrefix);
-
             foreach (var section in sections)
             {
                 FileMetadata metadata = new();
@@ -8407,9 +8448,9 @@ public partial class MainWindow : Window
             var lastSaved = _backupBundleService.GetLastWriteTime(latest);
             StatusAutoSave.Text = $"Last saved: {lastSaved:yyyy-MM-dd HH:mm}";
         }
-        catch
+        catch (Exception ex)
         {
-            // If the backup file is corrupt, just start fresh - no crash
+            AppendAppLog($"Could not restore all tabs from '{latest}': {ex.Message}");
         }
     }
 
@@ -8692,11 +8733,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void MenuUndo_Click(object sender, RoutedEventArgs e) => CurrentDoc()?.Editor.Undo();
-    private void MenuRedo_Click(object sender, RoutedEventArgs e) => CurrentDoc()?.Editor.Redo();
+    private void MenuUndo_Click(object sender, RoutedEventArgs e) => GetActiveEditorTabDocument()?.Editor.Undo();
+    private void MenuRedo_Click(object sender, RoutedEventArgs e) => GetActiveEditorTabDocument()?.Editor.Redo();
     private void MenuCut_Click(object sender, RoutedEventArgs e)
     {
-        var doc = CurrentDoc();
+        var doc = GetActiveEditorTabDocument();
         if (doc == null)
             return;
 
@@ -8704,7 +8745,7 @@ public partial class MainWindow : Window
     }
     private void MenuCopy_Click(object sender, RoutedEventArgs e)
     {
-        var doc = CurrentDoc();
+        var doc = GetActiveEditorTabDocument();
         if (doc == null)
             return;
 
@@ -8712,7 +8753,7 @@ public partial class MainWindow : Window
     }
     private void MenuPaste_Click(object sender, RoutedEventArgs e)
     {
-        var doc = CurrentDoc();
+        var doc = GetActiveEditorTabDocument();
         if (doc == null)
             return;
 
@@ -8743,14 +8784,14 @@ public partial class MainWindow : Window
     {
         if (sender is not MenuItem menu)
             return;
-        PopulateTransferMenu(menu, CurrentDoc()?.Editor, moveSelection: false);
+        PopulateTransferMenu(menu, GetActiveEditorTabDocument()?.Editor, moveSelection: false);
     }
 
     private void MenuMoveSelectionTo_SubmenuOpened(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuItem menu)
             return;
-        PopulateTransferMenu(menu, CurrentDoc()?.Editor, moveSelection: true);
+        PopulateTransferMenu(menu, GetActiveEditorTabDocument()?.Editor, moveSelection: true);
     }
 
     private void PruneTimeReportMonth(string monthKey)
@@ -8804,6 +8845,7 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
     {
+        (Application.Current as App)?.MainWindowIsClosing();
         UninstallAppModeKeyboardHook();
         EndSelectionCursorClip();
         _autoSaveTimer.Stop();

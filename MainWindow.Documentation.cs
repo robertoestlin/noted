@@ -41,7 +41,9 @@ public partial class MainWindow
     private void LoadDocumentationFromDisk()
     {
         _docPackages.Clear();
-        var loaded = _documentationService.LoadAllPackages(_backupFolder);
+        var unreadable = new List<string>();
+        var loaded = _documentationService.LoadAllPackages(_backupFolder, unreadable);
+        ReportUnreadableNotes("documentation", unreadable);
         foreach (var pkg in loaded.OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
                      .ThenBy(p => p.Id, StringComparer.Ordinal))
             _docPackages.Add(pkg);
@@ -774,13 +776,12 @@ public partial class MainWindow
         FlushActiveDocPageText();
         if (_docDirtyPackageIds.Count == 0)
             return;
-        foreach (var id in _docDirtyPackageIds)
+        foreach (var id in _docDirtyPackageIds.ToList())
         {
             var pkg = _docPackages.FirstOrDefault(p => p.Id == id);
-            if (pkg == null) continue;
-            _documentationService.SavePackage(_backupFolder, pkg);
+            if (pkg == null || TrySaveNotes(pkg.Name, () => _documentationService.SavePackage(_backupFolder, pkg)))
+                _docDirtyPackageIds.Remove(id);
         }
-        _docDirtyPackageIds.Clear();
     }
 
     // ── Markdown transformers ───────────────────────────────────────────────

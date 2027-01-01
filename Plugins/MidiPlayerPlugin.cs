@@ -928,7 +928,7 @@ public partial class MainWindow
             Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
             {
                 Activate();
-                var doc = CurrentDoc();
+                var doc = GetActiveEditorTabDocument();
                 if (doc != null)
                 {
                     doc.Editor.Focus();

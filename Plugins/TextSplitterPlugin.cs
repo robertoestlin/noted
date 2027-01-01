@@ -11,12 +11,12 @@ public partial class MainWindow
 {
     private void ShowTextSplitterDialog()
     {
-        var doc = CurrentDoc();
+        var doc = GetActiveEditorTabDocument();
         if (doc == null)
         {
             MessageBox.Show(
                 this,
-                "No active tab to split.",
+                "Open a tab or a page first.",
                 "Text Splitter",
                 MessageBoxButton.OK,
                 MessageBoxImage.Information);

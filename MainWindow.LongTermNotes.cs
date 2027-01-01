@@ -42,7 +42,9 @@ public partial class MainWindow
     {
         _ltNotebooks.Clear();
         _ltIndex = _longTermNotesService.LoadIndex(_backupFolder);
-        var loaded = _longTermNotesService.LoadAllNotebooks(_backupFolder);
+        var unreadable = new List<string>();
+        var loaded = _longTermNotesService.LoadAllNotebooks(_backupFolder, unreadable);
+        ReportUnreadableNotes("long-term notes", unreadable);
 
         // Apply user-chosen order from index, append unknown ids at the end.
         var byId = loaded.ToDictionary(n => n.Id, StringComparer.Ordinal);
@@ -368,6 +370,7 @@ public partial class MainWindow
         var addSection = new MenuItem { Header = "Add section..." };
         addSection.Click += (_, _) => PromptAddLtSection(parent: null);
         menu.Items.Add(addSection);
+        AddRestoreDeletedLtItem(menu);
         return menu;
     }
 
@@ -391,6 +394,7 @@ public partial class MainWindow
         var delete = new MenuItem { Header = "Delete" };
         delete.Click += (_, _) => DeleteLtSection(section);
         menu.Items.Add(delete);
+        AddRestoreDeletedLtItem(menu);
         return menu;
     }
 
@@ -469,6 +473,7 @@ public partial class MainWindow
                 PromptAddLtPage(_ltCurrentSection, parentPage: null);
         };
         menu.Items.Add(addPage);
+        AddRestoreDeletedLtItem(menu);
         return menu;
     }
 
@@ -488,6 +493,7 @@ public partial class MainWindow
         var delete = new MenuItem { Header = "Delete" };
         delete.Click += (_, _) => DeleteLtPage(page);
         menu.Items.Add(delete);
+        AddRestoreDeletedLtItem(menu);
         return menu;
     }
 
@@ -619,9 +625,17 @@ public partial class MainWindow
     private void DeleteLtSection(LtSection section)
     {
         if (_ltCurrentNotebook == null) return;
-        if (MessageBox.Show($"Delete section '{section.Name}' and all its pages?",
+        if (MessageBox.Show($"Delete section '{section.Name}' and all its pages?\n\n{RestoreDeletedHint}",
                 "Delete section", MessageBoxButton.YesNo, MessageBoxImage.Question)
             != MessageBoxResult.Yes) return;
+        var parentSection = _ltCurrentNotebook.Sections.FirstOrDefault(s => s.SubSections.Contains(section));
+        if (!TryKeepDeletedLtItem(new DeletedLtItem
+            {
+                SectionId = parentSection?.Id,
+                SectionName = parentSection?.Name,
+                Index = (parentSection?.SubSections ?? _ltCurrentNotebook.Sections).IndexOf(section),
+                Section = section
+            })) return;
 
         // Remove from any parent
         if (_ltCurrentNotebook.Sections.Remove(section))
@@ -637,7 +651,8 @@ public partial class MainWindow
         foreach (var pid in CollectPageIds(section))
             _ltPageDocs.Remove(pid);
 
-        if (ReferenceEquals(_ltCurrentSection, section))
+        if (_ltCurrentSection != null
+            && (ReferenceEquals(_ltCurrentSection, section) || section.SubSections.Contains(_ltCurrentSection)))
         {
             _ltCurrentSection = _ltCurrentNotebook.Sections.FirstOrDefault();
             _ltCurrentPage = FirstPageInSection(_ltCurrentSection);
@@ -684,9 +699,24 @@ public partial class MainWindow
     private void DeleteLtPage(LtPage page)
     {
         if (_ltCurrentNotebook == null || _ltCurrentSection == null) return;
-        if (MessageBox.Show($"Delete page '{page.Name}'?",
+        var subPages = page.SubPages.Count switch
+        {
+            0 => "",
+            1 => " and its sub-page",
+            var count => $" and its {count} sub-pages"
+        };
+        if (MessageBox.Show($"Delete page '{page.Name}'{subPages}?\n\n{RestoreDeletedHint}",
                 "Delete page", MessageBoxButton.YesNo, MessageBoxImage.Question)
             != MessageBoxResult.Yes) return;
+        var parentPage = _ltCurrentSection.Pages.FirstOrDefault(p => p.SubPages.Contains(page));
+        if (!TryKeepDeletedLtItem(new DeletedLtItem
+            {
+                SectionId = _ltCurrentSection.Id,
+                SectionName = _ltCurrentSection.Name,
+                ParentPageId = parentPage?.Id,
+                Index = (parentPage?.SubPages ?? _ltCurrentSection.Pages).IndexOf(page),
+                Page = page
+            })) return;
 
         if (!_ltCurrentSection.Pages.Remove(page))
         {
@@ -696,7 +726,7 @@ public partial class MainWindow
         foreach (var pid in new[] { page.Id }.Concat(page.SubPages.Select(s => s.Id)))
             _ltPageDocs.Remove(pid);
 
-        if (ReferenceEquals(_ltCurrentPage, page))
+        if (_ltCurrentPage != null && (ReferenceEquals(_ltCurrentPage, page) || page.SubPages.Contains(_ltCurrentPage)))
             _ltCurrentPage = FirstPageInSection(_ltCurrentSection);
 
         MarkLongTermNotebookDirty(_ltCurrentNotebook);
@@ -996,21 +1026,17 @@ public partial class MainWindow
     {
         FlushActiveLongTermPageText();
 
-        if (_ltDirtyNotebookIds.Count > 0)
+        foreach (var id in _ltDirtyNotebookIds.ToList())
         {
-            foreach (var id in _ltDirtyNotebookIds)
-            {
-                var nb = _ltNotebooks.FirstOrDefault(n => n.Id == id);
-                if (nb == null) continue;
-                _longTermNotesService.SaveNotebook(_backupFolder, nb);
-            }
-            _ltDirtyNotebookIds.Clear();
+            var nb = _ltNotebooks.FirstOrDefault(n => n.Id == id);
+            if (nb == null || TrySaveNotes(nb.Name, () => _longTermNotesService.SaveNotebook(_backupFolder, nb)))
+                _ltDirtyNotebookIds.Remove(id);
         }
         if (_ltIndexDirty)
         {
             _ltIndex.Order = _ltNotebooks.Select(n => n.Id).ToList();
-            _longTermNotesService.SaveIndex(_backupFolder, _ltIndex);
-            _ltIndexDirty = false;
+            _ltIndexDirty = !TrySaveNotes("the list of notebooks",
+                () => _longTermNotesService.SaveIndex(_backupFolder, _ltIndex));
         }
     }
 }

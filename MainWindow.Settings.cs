@@ -1823,6 +1823,22 @@ public partial class MainWindow
                 File.Copy(sourcePath, targetPath, overwrite: true);
                 copied++;
             }
+
+            // Without these the drawings can be seen but not edited.
+            var sourceDrawingsFolder = Path.Combine(sourceImageFolder, DrawingsSubfolderName);
+            if (Directory.Exists(sourceDrawingsFolder))
+            {
+                var destinationDrawingsFolder = Path.Combine(destinationImageFolder, DrawingsSubfolderName);
+                Directory.CreateDirectory(destinationDrawingsFolder);
+                foreach (var sourcePath in Directory.GetFiles(sourceDrawingsFolder, "*.json"))
+                {
+                    var targetPath = Path.Combine(destinationDrawingsFolder, Path.GetFileName(sourcePath));
+                    if (!ShouldCopyByTimestampOrSize(sourcePath, targetPath))
+                        continue;
+                    File.Copy(sourcePath, targetPath, overwrite: true);
+                    copied++;
+                }
+            }
         }
         catch
         {
@@ -2074,6 +2090,9 @@ public partial class MainWindow
             && CopyMessageOverlayPluginStateFileToBackupFolder(fromFolder, toFolder)
             ? 1
             : 0;
+        if (_backupAdditionalIncludeStandup
+            && _settingsService.CopyFileIfExistsIfNewer(fromFolder, toFolder, StandupNotesFileName))
+            standupCopied++;
         var midiCopied = _backupAdditionalIncludeMidiCustomSongs
             && _settingsService.CopyFileIfExistsIfNewer(fromFolder, toFolder, MidiCustomSongsFileName)
             ? 1

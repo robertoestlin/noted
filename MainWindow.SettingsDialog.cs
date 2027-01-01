@@ -303,10 +303,16 @@ public partial class MainWindow
         var chkBackupAddProjectLineCounter = new CheckBox { Content = "Project Line Counter (plugin-project-line-counter.json)", IsChecked = _backupAdditionalIncludeProjectLineCounter, Margin = new Thickness(0, 0, 0, 4) };
         var chkBackupAddTaskPanel = new CheckBox { Content = "Task panel (plugin-task-panel.json)", IsChecked = _backupAdditionalIncludeTaskPanel, Margin = new Thickness(0, 0, 0, 4) };
         var chkBackupAddAlarms = new CheckBox { Content = "Alarms (plugin-alarms.json)", IsChecked = _backupAdditionalIncludeAlarms, Margin = new Thickness(0, 0, 0, 4) };
-        var chkBackupAddStandup = new CheckBox { Content = "Standup (plugin-standup.json)", IsChecked = _backupAdditionalIncludeStandup, Margin = new Thickness(0, 0, 0, 4) };
+        var chkBackupAddStandup = new CheckBox { Content = "Standup (plugin-standup.json, standup-notes.json)", IsChecked = _backupAdditionalIncludeStandup, Margin = new Thickness(0, 0, 0, 4) };
         var chkBackupAddMessageOverlay = new CheckBox { Content = "Message overlay (plugin-msg-overlay.json)", IsChecked = _backupAdditionalIncludeMessageOverlay, Margin = new Thickness(0, 0, 0, 4) };
         var chkBackupAddMidi = new CheckBox { Content = "MIDI custom songs (midi-custom-songs.json)", IsChecked = _backupAdditionalIncludeMidiCustomSongs, Margin = new Thickness(0, 0, 0, 4) };
         var chkBackupAddImages = new CheckBox { Content = "Images (images folder)", IsChecked = _backupAdditionalIncludeImages, Margin = new Thickness(0, 0, 0, 0) };
+        additionalBackupPanel.Children.Add(new TextBlock
+        {
+            Text = "Tabs, closed tabs, long-term notes and documentation are always included.",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 6)
+        });
         additionalBackupPanel.Children.Add(chkBackupAddSettings);
         additionalBackupPanel.Children.Add(chkBackupAddLog);
         additionalBackupPanel.Children.Add(chkBackupAddHeartbeat);
@@ -2273,6 +2279,11 @@ public partial class MainWindow
                 && int.TryParse(txtDrawingPageHeight.Text, out int drawingPageHeight)
                 && drawingPageHeight >= MinDrawingPageMm && drawingPageHeight <= MaxDrawingPageHeightMm)
             {
+                var backupFolderChanges = !string.Equals(Path.GetFullPath(_backupFolder), Path.GetFullPath(backupPath),
+                    StringComparison.OrdinalIgnoreCase);
+                if (backupFolderChanges && !TryCopyNotesToNewBackupFolder(backupPath, dlg))
+                    return;
+
                 _backupAdditionalIncludeSettingsFile = chkBackupAddSettings.IsChecked == true;
                 _backupAdditionalIncludeAppLog = chkBackupAddLog.IsChecked == true;
                 _backupAdditionalIncludeHeartbeatLogs = chkBackupAddHeartbeat.IsChecked == true;
@@ -2290,8 +2301,7 @@ public partial class MainWindow
                 _backupAdditionalIncludeImages = chkBackupAddImages.IsChecked == true;
 
                 var previousBackupFolder = _backupFolder;
-                if (!string.Equals(Path.GetFullPath(previousBackupFolder), Path.GetFullPath(backupPath),
-                        StringComparison.OrdinalIgnoreCase))
+                if (backupFolderChanges)
                 {
                     CopyClosedTabsFileToBackupFolder(previousBackupFolder, backupPath);
                     CopySearchFilesHistoryFileToBackupFolder(previousBackupFolder, backupPath);
@@ -2304,6 +2314,8 @@ public partial class MainWindow
                 ColorPaletteService.SharedBackupFolder = _backupFolder;
                 EnsureBackupImagesFolderExists();
                 _inlineImageCache.Clear();
+                if (backupFolderChanges)
+                    AddNotesFoundInNewBackupFolder();
                 _cloudBackupFolder = cloudBackupPath;
                 _cloudSyncTabsPlainTextEnabled = chkPlainTabsOut.IsChecked == true;
                 _cloudSyncTabsPlainTextFolder = cloudPlainTabsToFolderValue;

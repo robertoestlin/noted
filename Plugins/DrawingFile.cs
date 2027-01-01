@@ -89,19 +89,7 @@ internal sealed class DrawingFile(string fullPath)
 
     /// <summary>Writes beside the file first, so other programs never see half a file.</summary>
     public static void WriteWhole(string path, byte[] bytes)
-    {
-        var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            File.WriteAllBytes(temporary, bytes);
-            File.Move(temporary, path, overwrite: true);
-        }
-        catch
-        {
-            try { File.Delete(temporary); } catch { /* the first error is the one to report */ }
-            throw;
-        }
-    }
+        => Noted.Services.SafeFile.WriteAllBytes(path, bytes);
 
     private List<(int Number, string Name)> SavedVersions()
     {

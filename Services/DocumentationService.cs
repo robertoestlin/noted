@@ -96,7 +96,9 @@ public sealed class DocumentationService
         catch { /* best effort */ }
     }
 
-    public List<DocPackage> LoadAllPackages(string backupFolder)
+    /// <summary>Loads all packages. Files that can't be read are left alone and added to
+    /// <paramref name="unreadableFiles"/>.</summary>
+    public List<DocPackage> LoadAllPackages(string backupFolder, List<string>? unreadableFiles = null)
     {
         var result = new List<DocPackage>();
         var folder = GetSubfolderPath(backupFolder);
@@ -110,7 +112,10 @@ public sealed class DocumentationService
         {
             var pkg = TryLoadDocPackageZip(file);
             if (pkg is null || string.IsNullOrEmpty(pkg.Id))
+            {
+                unreadableFiles?.Add(file);
                 continue;
+            }
             if (!byId.ContainsKey(pkg.Id))
                 byId[pkg.Id] = pkg;
         }
@@ -261,10 +266,11 @@ public sealed class DocumentationService
         if (path == null || !path.EndsWith(PackageFileExtension, StringComparison.OrdinalIgnoreCase))
             return;
 
-        using var fs = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        using var zip = new ZipArchive(fs, ZipArchiveMode.Update);
-        zip.GetEntry(ZipImagesFolder + fileName)?.Delete();
-        WriteZipEntryBytes(zip, ZipImagesFolder + fileName, bytes);
+        UpdateZip(path, zip =>
+        {
+            zip.GetEntry(ZipImagesFolder + fileName)?.Delete();
+            WriteZipEntryBytes(zip, ZipImagesFolder + fileName, bytes);
+        });
     }
 
     /// <summary>Reads a drawing workspace JSON stored under <c>drawings/{fileName}</c> inside the package zip.</summary>
@@ -352,10 +358,96 @@ public sealed class DocumentationService
         if (path == null || !path.EndsWith(PackageFileExtension, StringComparison.OrdinalIgnoreCase))
             return;
 
-        using var fs = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        using var zip = new ZipArchive(fs, ZipArchiveMode.Update);
-        zip.GetEntry(ZipDrawingsFolder + fileName)?.Delete();
-        WriteZipEntryText(zip, ZipDrawingsFolder + fileName, json);
+        UpdateZip(path, zip =>
+        {
+            zip.GetEntry(ZipDrawingsFolder + fileName)?.Delete();
+            WriteZipEntryText(zip, ZipDrawingsFolder + fileName, json);
+        });
+    }
+
+    static void UpdateZip(string path, Action<ZipArchive> change)
+        => SafeFile.Update(path, stream =>
+        {
+            using var zip = new ZipArchive(stream, ZipArchiveMode.Update);
+            change(zip);
+        });
+
+    /// <summary>Copies packages that are new or changed, for the cloud copy.</summary>
+    /// <returns>Number of files copied.</returns>
+    public int CopyChanged(string fromFolder, string toFolder)
+        => CopyPackages(fromFolder, toFolder, keepReplaced: false);
+
+    /// <summary>Copies all packages to a new backup folder. A different version that is already there is kept
+    /// in <c>replaced</c>, and packages that only exist there are left as they are.</summary>
+    public void CopyToNewFolder(string fromFolder, string toFolder)
+        => CopyPackages(fromFolder, toFolder, keepReplaced: true);
+
+    int CopyPackages(string fromFolder, string toFolder, bool keepReplaced)
+    {
+        var source = GetSubfolderPath(fromFolder);
+        if (!Directory.Exists(source))
+            return 0;
+
+        var target = GetSubfolderPath(toFolder);
+        Directory.CreateDirectory(target);
+
+        // File names follow the package names, so find the same package by its id: it may have been renamed,
+        // and another package may have the name.
+        var targetPathById = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in PackageFiles(target))
+        {
+            if (TryReadPackageId(file) is { Length: > 0 } id)
+                targetPathById.TryAdd(id, file);
+        }
+
+        var copied = 0;
+        foreach (var file in PackageFiles(source))
+        {
+            var id = TryReadPackageId(file);
+            string destination;
+            if (!string.IsNullOrEmpty(id) && targetPathById.TryGetValue(id, out var existing)
+                && string.Equals(Path.GetExtension(existing), Path.GetExtension(file), StringComparison.OrdinalIgnoreCase))
+            {
+                destination = existing;
+            }
+            else
+            {
+                destination = FreePath(target, Path.GetFileName(file), file);
+            }
+
+            if (File.Exists(destination) && SafeFile.SameContent(file, destination))
+                continue;
+            if (keepReplaced)
+                ReplacedFiles.CopyKeepingReplaced(file, destination);
+            else
+                SafeFile.Copy(file, destination);
+            copied++;
+        }
+        return copied;
+    }
+
+    static List<string> PackageFiles(string folder)
+        => Directory.EnumerateFiles(folder, "*" + PackageFileExtension)
+            .Concat(Directory.EnumerateFiles(folder, "*" + LegacyPackageFileExtension).Where(file => !IsLegacyIndexFile(file)))
+            .OrderBy(file => file, StringComparer.Ordinal)
+            .ToList();
+
+    static string? TryReadPackageId(string file)
+        => file.EndsWith(PackageFileExtension, StringComparison.OrdinalIgnoreCase)
+            ? TryReadPackageIdFromZip(file)
+            : TryLoadLegacyJsonPackage(file)?.Id;
+
+    /// <summary>The path for the file name, with a number added when another file has it. A file with the same
+    /// content counts as free, so a package that can't be read isn't copied again every time.</summary>
+    static string FreePath(string folder, string fileName, string sourcePath)
+    {
+        var path = Path.Combine(folder, fileName);
+        for (var suffix = 2; File.Exists(path) && !SafeFile.SameContent(sourcePath, path); suffix++)
+        {
+            path = Path.Combine(folder,
+                $"{Path.GetFileNameWithoutExtension(fileName)}-{suffix}{Path.GetExtension(fileName)}");
+        }
+        return path;
     }
 
     static bool IsLegacyIndexFile(string filePath)
@@ -481,34 +573,39 @@ public sealed class DocumentationService
 
         try
         {
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-            using var zip = new ZipArchive(fs, ZipArchiveMode.Update);
+            UpdateZip(path, zip =>
+            {
+                zip.GetEntry(ZipPackageEntryName)?.Delete();
+                WriteZipEntryText(zip, ZipPackageEntryName, packageJson);
 
-            zip.GetEntry(ZipPackageEntryName)?.Delete();
-            WriteZipEntryText(zip, ZipPackageEntryName, packageJson);
+                var orphanedPageEntries = zip.Entries
+                    .Where(e => e.FullName.StartsWith(ZipPagesFolder, StringComparison.Ordinal))
+                    .ToList();
+                foreach (var orphan in orphanedPageEntries)
+                    orphan.Delete();
 
-            var orphanedPageEntries = zip.Entries
-                .Where(e => e.FullName.StartsWith(ZipPagesFolder, StringComparison.Ordinal))
-                .ToList();
-            foreach (var orphan in orphanedPageEntries)
-                orphan.Delete();
-
-            foreach (var (pageId, content) in pageContents)
-                WriteZipEntryText(zip, ZipPagesFolder + pageId + ".md", content ?? string.Empty);
+                foreach (var (pageId, content) in pageContents)
+                    WriteZipEntryText(zip, ZipPagesFolder + pageId + ".md", content ?? string.Empty);
+            });
         }
-        catch
+        catch (InvalidDataException)
         {
+            // The package is damaged. Its images may still be possible to get out, so keep it.
+            File.Move(path, $"{path}.{DateTime.Now:yyyyMMdd_HHmmss_fff}.damaged");
             WriteFreshZip(path, packageJson, pageContents);
         }
     }
 
     static void WriteFreshZip(string path, string packageJson, Dictionary<string, string> pageContents)
     {
-        using var fs = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
-        using var zip = new ZipArchive(fs, ZipArchiveMode.Create);
-        WriteZipEntryText(zip, ZipPackageEntryName, packageJson);
-        foreach (var (pageId, content) in pageContents)
-            WriteZipEntryText(zip, ZipPagesFolder + pageId + ".md", content ?? string.Empty);
+        using var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            WriteZipEntryText(zip, ZipPackageEntryName, packageJson);
+            foreach (var (pageId, content) in pageContents)
+                WriteZipEntryText(zip, ZipPagesFolder + pageId + ".md", content ?? string.Empty);
+        }
+        SafeFile.WriteAllBytes(path, ms.ToArray());
     }
 
     static void WriteZipEntryText(ZipArchive zip, string entryName, string text)

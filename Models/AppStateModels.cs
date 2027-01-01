@@ -701,6 +701,33 @@ public sealed class LtPage
     public List<LtPage> SubPages { get; set; } = new();
 }
 
+/// <summary>A deleted page or section, kept in <c>{BackupFolder}/notebooks/deleted</c> so it can be restored.</summary>
+public sealed class DeletedLtItem
+{
+    public DateTime DeletedUtc { get; set; }
+    public string NotebookId { get; set; } = string.Empty;
+    public string NotebookName { get; set; } = string.Empty;
+
+    /// <summary>The section it was in. Null for a top-level section.</summary>
+    public string? SectionId { get; set; }
+    public string? SectionName { get; set; }
+
+    /// <summary>The page it was under, for a sub-page.</summary>
+    public string? ParentPageId { get; set; }
+
+    /// <summary>Its place in the list it was in.</summary>
+    public int Index { get; set; }
+
+    public LtSection? Section { get; set; }
+    public LtPage? Page { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Id => Section?.Id ?? Page?.Id ?? string.Empty;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Name => Section?.Name ?? Page?.Name ?? string.Empty;
+}
+
 /// <summary>Persisted at <c>{BackupFolder}/notebooks/_index.json</c>.</summary>
 public sealed class NotebooksIndex
 {
