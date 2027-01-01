@@ -5589,6 +5589,7 @@ internal sealed partial class DrawingWindow : Window
             }
             else if (_drawingItem.Kind == "arrow")
             {
+                _hoveredAnchorShape = FindAnchorableShapeNear(p);
                 _drawingItem.P2 = ResolveArrowEndpoint(
                     p, _arrowDrawEndShape, _arrowDrawEndAnchorIndex,
                     out _arrowDrawEndShape, out _arrowDrawEndAnchorIndex);
@@ -5635,6 +5636,8 @@ internal sealed partial class DrawingWindow : Window
                 _pendingUndoForGesture = false;
             }
             ResizeSelectedByHandle(PrimarySelection, _activeHandle, p);
+            if (PrimarySelection.Kind == "arrow")
+                _hoveredAnchorShape = FindAnchorableShapeNear(p);
             RefreshSizeInfo(PrimarySelection.Kind);
             Redraw();
             return;
@@ -5733,7 +5736,7 @@ internal sealed partial class DrawingWindow : Window
 
         if (_tool == Tool.Arrow)
         {
-            var hovered = HitTestAnchorableShape(p);
+            var hovered = FindAnchorableShapeNear(p);
             if (!ReferenceEquals(hovered, _hoveredAnchorShape))
             {
                 _hoveredAnchorShape = hovered;
@@ -6242,19 +6245,11 @@ internal sealed partial class DrawingWindow : Window
         if (_snapGuides.Count > 0)
             RenderSnapGuides();
 
-        if (_tool == Tool.Arrow && _hoveredAnchorShape != null)
-            RenderShapeAnchorPoints(_hoveredAnchorShape);
-
-        if (_tool == Tool.Select
+        var movingArrowEnd = _tool == Tool.Select
             && _activeHandle >= 0
-            && PrimarySelection?.Kind == "arrow")
-        {
-            foreach (var it in _items)
-            {
-                if (IsAnchorableShape(it))
-                    RenderShapeAnchorPoints(it);
-            }
-        }
+            && PrimarySelection?.Kind == "arrow";
+        if ((_tool == Tool.Arrow || movingArrowEnd) && _hoveredAnchorShape != null)
+            RenderShapeAnchorPoints(_hoveredAnchorShape);
 
         RenderBookFrame();
     }

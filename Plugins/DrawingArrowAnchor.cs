@@ -9,6 +9,7 @@ internal sealed partial class DrawingWindow
 {
     private const double AnchorSnapRadius = 14;
     private const double AnchorDotRadius = 5.5;
+    private const double MinAnchorDotRadius = 2.5;
 
     private void AssignItemId(DrawItem item)
     {
@@ -72,6 +73,25 @@ internal sealed partial class DrawingWindow
         return shape != null;
     }
 
+    /// <summary>The shape whose anchor points are shown when the pointer is at <paramref name="p"/>:
+    /// the one an arrow would snap to, or else the topmost one under or right beside the pointer.</summary>
+    private DrawItem? FindAnchorableShapeNear(Point p)
+    {
+        if (TryGetNearestAnchorSnap(p, out var snapShape, out _))
+            return snapShape;
+
+        for (var i = _items.Count - 1; i >= 0; i--)
+        {
+            var it = _items[i];
+            if (!IsAnchorableShape(it)) continue;
+            var near = GetBounds(it);
+            near.Inflate(AnchorSnapRadius, AnchorSnapRadius);
+            if (near.Contains(p))
+                return it;
+        }
+        return null;
+    }
+
     private DrawItem? FindShapeOwningAnchorPoint(Point p, double tolerance = AnchorSnapRadius)
     {
         foreach (var it in _items)
@@ -129,7 +149,37 @@ internal sealed partial class DrawingWindow
             };
         }
 
-        if (shape.Kind is "rect" or "domain" or "db")
+        if (shape.Kind is "rect" or "domain")
+        {
+            var cx = b.Left + b.Width / 2;
+            var cy = b.Top + b.Height / 2;
+            var leftX = b.Left + b.Width / 4;
+            var rightX = b.Left + 3 * b.Width / 4;
+            var upperY = b.Top + b.Height / 4;
+            var lowerY = b.Top + 3 * b.Height / 4;
+            return new[]
+            {
+                new Point(b.Left, b.Top),
+                new Point(cx, b.Top),
+                new Point(b.Right, b.Top),
+                new Point(b.Right, cy),
+                new Point(b.Right, b.Bottom),
+                new Point(cx, b.Bottom),
+                new Point(b.Left, b.Bottom),
+                new Point(b.Left, cy),
+                // Saved drawings refer to anchors by index, so these come after the first eight.
+                new Point(leftX, b.Top),
+                new Point(rightX, b.Top),
+                new Point(b.Right, upperY),
+                new Point(b.Right, lowerY),
+                new Point(leftX, b.Bottom),
+                new Point(rightX, b.Bottom),
+                new Point(b.Left, upperY),
+                new Point(b.Left, lowerY),
+            };
+        }
+
+        if (shape.Kind == "db")
         {
             var cx = b.Left + b.Width / 2;
             var cy = b.Top + b.Height / 2;
@@ -347,9 +397,11 @@ internal sealed partial class DrawingWindow
     {
         var accent = new SolidColorBrush(Color.FromRgb(0x21, 0x96, 0xF3));
         var ring = new SolidColorBrush(Colors.White);
-        foreach (var pt in GetShapeAnchorPoints(shape))
+        var points = GetShapeAnchorPoints(shape);
+        var radius = AnchorDotRadiusFor(points);
+        foreach (var pt in points)
         {
-            var d = AnchorDotRadius * 2;
+            var d = radius * 2;
             var dot = new Ellipse
             {
                 Width = d,
@@ -359,10 +411,22 @@ internal sealed partial class DrawingWindow
                 StrokeThickness = 1.5,
                 IsHitTestVisible = false,
             };
-            Canvas.SetLeft(dot, pt.X - AnchorDotRadius);
-            Canvas.SetTop(dot, pt.Y - AnchorDotRadius);
+            Canvas.SetLeft(dot, pt.X - radius);
+            Canvas.SetTop(dot, pt.Y - radius);
             _overlay.Children.Add(dot);
         }
+    }
+
+    /// <summary>Smaller dots on small shapes, so that neighboring dots don't overlap.</summary>
+    private static double AnchorDotRadiusFor(Point[] points)
+    {
+        var closest = double.MaxValue;
+        for (var i = 0; i < points.Length; i++)
+        {
+            for (var j = i + 1; j < points.Length; j++)
+                closest = Math.Min(closest, (points[i] - points[j]).Length);
+        }
+        return Math.Clamp(closest * 0.45, MinAnchorDotRadius, AnchorDotRadius);
     }
 
     private Point ResolveArrowEndpoint(

@@ -124,10 +124,10 @@ internal sealed partial class DrawingWindow
         {
             return idx switch
             {
-                1 => new Point(0, -1),
-                5 => new Point(0, 1),
-                3 => new Point(1, 0),
-                7 => new Point(-1, 0),
+                1 or 8 or 9 => new Point(0, -1),
+                5 or 12 or 13 => new Point(0, 1),
+                3 or 10 or 11 => new Point(1, 0),
+                7 or 14 or 15 => new Point(-1, 0),
                 _ => OutwardFromCenter(shape, anchor),
             };
         }
