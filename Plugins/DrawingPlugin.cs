@@ -2921,7 +2921,7 @@ internal sealed partial class DrawingWindow : Window
         return choice;
     }
 
-    private static DrawingTheme? ResolveThemeByName(List<DrawingTheme> themes, string? name)
+    internal static DrawingTheme? ResolveThemeByName(List<DrawingTheme> themes, string? name)
     {
         if (themes.Count == 0 || string.IsNullOrWhiteSpace(name)) return null;
         return themes.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));

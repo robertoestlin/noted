@@ -29,6 +29,7 @@ internal sealed class DrawingCommand
 {
     public const string EditSwitch = "--edit-drawing";
     public const string ExportSwitch = "--export-drawings";
+    public const string ListThemesSwitch = "--list-available-drawing-themes";
     private const string ToSwitch = "--to";
     private const string TypeSwitch = "--type";
     private const string ColorSwitch = "--color";
@@ -38,9 +39,10 @@ internal sealed class DrawingCommand
     private const string GrayscaleSwitch = "--grayscale";
 
     private static readonly string[] Switches =
-        [EditSwitch, ExportSwitch, ToSwitch, TypeSwitch, ColorSwitch, ForSwitch, PageSwitch, ThemeSwitch, GrayscaleSwitch];
+        [EditSwitch, ExportSwitch, ListThemesSwitch, ToSwitch, TypeSwitch, ColorSwitch, ForSwitch, PageSwitch, ThemeSwitch, GrayscaleSwitch];
 
     public bool Edit { get; private set; }
+    public bool ListThemes { get; private set; }
     public List<string> Files { get; } = [];
     public List<DrawingExportTarget> Targets { get; } = [];
     public (int WidthMm, int HeightMm)? Page { get; private set; }
@@ -74,6 +76,13 @@ internal sealed class DrawingCommand
                 return value.Trim().Length > 0 ? value.Trim() : throw new ArgumentException($"{name} needs a value.");
             }
 
+            void SetMode()
+            {
+                if (mode.Length > 0)
+                    throw new ArgumentException($"Use only one of {EditSwitch}, {ExportSwitch} and {ListThemesSwitch}, and only once.");
+                mode = name;
+            }
+
             switch (name)
             {
                 case DataFolder.OptionName:
@@ -81,15 +90,19 @@ internal sealed class DrawingCommand
                     break;
                 case EditSwitch:
                 case ExportSwitch:
-                    if (mode.Length > 0)
-                        throw new ArgumentException($"Use {EditSwitch} or {ExportSwitch} once, not both.");
-                    mode = name;
+                    SetMode();
                     command.Edit = name == EditSwitch;
                     command.Files.Add(DrawingPath(Value()));
                     while (i + 1 < args.Count && !IsSwitch(args[i + 1]))
                         command.Files.Add(DrawingPath(args[++i]));
                     if (command.Edit && command.Files.Count > 1)
                         throw new ArgumentException($"{EditSwitch} takes one file.");
+                    break;
+                case ListThemesSwitch:
+                    SetMode();
+                    if (inlineValue != null)
+                        throw new ArgumentException($"{ListThemesSwitch} doesn't take a value.");
+                    command.ListThemes = true;
                     break;
                 case ToSwitch:
                     if (command.Targets is [{ Folder: null }])
@@ -124,7 +137,13 @@ internal sealed class DrawingCommand
         }
 
         if (mode.Length == 0)
-            throw new ArgumentException($"Use {EditSwitch} <file> or {ExportSwitch} <files>.");
+            throw new ArgumentException($"Use {EditSwitch} <file>, {ExportSwitch} <files> or {ListThemesSwitch}.");
+        if (command.ListThemes)
+        {
+            if (command.Targets.Count > 0 || command.Page != null || command.Theme != null || command.Grayscale != null)
+                throw new ArgumentException($"{ListThemesSwitch} can't be combined with other drawing switches.");
+            return command;
+        }
         if (!command.Edit && command.Theme != null)
             throw new ArgumentException($"{ThemeSwitch} only works with {EditSwitch}. Shapes keep the look they were drawn with.");
         if (!command.Edit && command.Grayscale != null)
@@ -212,6 +231,10 @@ internal sealed class DrawingCommandResult
     public List<string> Errors { get; } = [];
 }
 
+/// <summary>A theme that can be used with <c>--theme</c>.</summary>
+/// <param name="Default">Whether it is used when <c>--theme</c> is left out.</param>
+internal sealed record DrawingThemeInfo(string Name, bool BuiltIn, bool Default);
+
 /// <summary>Runs a <see cref="DrawingCommand"/> and answers with JSON on standard output and an exit code.</summary>
 internal static class DrawingCommandRunner
 {
@@ -237,6 +260,11 @@ internal static class DrawingCommandRunner
 
             var command = DrawingCommand.Parse(args);
             var (settings, themeName) = DrawingSettings.Load();
+            if (command.ListThemes)
+            {
+                Finish(app, Done, themes: ListThemes(themeName));
+                return;
+            }
             if (command.Page is var (width, height))
                 settings = settings with { PageWidthMm = width, PageHeightMm = height };
             if (command.Theme != null)
@@ -260,7 +288,23 @@ internal static class DrawingCommandRunner
         var themes = DrawingThemeStore.Load();
         return DrawingThemeStore.Find(themes, name)?.Name
             ?? throw new ArgumentException($"There is no drawing theme named {name}. The themes are: "
-                + string.Join(", ", themes.Select(t => DrawingThemeStore.DisplayName(t.Name))) + ".");
+                + string.Join(", ", themes.Select(t => NameToUse(themes, t))) + ".");
+    }
+
+    private static List<DrawingThemeInfo> ListThemes(string? lastThemeName)
+    {
+        var themes = DrawingThemeStore.Load();
+        var used = DrawingWindow.ResolveThemeByName(themes, lastThemeName) ?? DrawingThemeStore.DefaultTheme(themes);
+        return themes.Select(theme => new DrawingThemeInfo(
+            NameToUse(themes, theme), DrawingThemeStore.IsBuiltInName(theme.Name), theme == used)).ToList();
+    }
+
+    /// <summary>The name as shown in the theme list, or the full name when a user's own theme has the same
+    /// name as a built-in one.</summary>
+    private static string NameToUse(List<DrawingTheme> themes, DrawingTheme theme)
+    {
+        var shown = DrawingThemeStore.DisplayName(theme.Name);
+        return DrawingThemeStore.Find(themes, shown) == theme ? shown : theme.Name;
     }
 
     // ---- Export ----
@@ -429,7 +473,8 @@ internal static class DrawingCommandRunner
 
     // ---- Answer ----
 
-    private static void Finish(Application app, int exitCode, List<DrawingCommandResult> drawings, string? error = null)
+    private static void Finish(Application app, int exitCode, List<DrawingCommandResult>? drawings = null,
+        string? error = null, List<DrawingThemeInfo>? themes = null)
     {
         var status = exitCode switch
         {
@@ -440,7 +485,7 @@ internal static class DrawingCommandRunner
         };
         try
         {
-            var json = JsonSerializer.Serialize(new { status, error, drawings }, JsonOptions);
+            var json = JsonSerializer.Serialize(new { status, error, drawings, themes }, JsonOptions);
             using var output = Console.OpenStandardOutput();
             output.Write(Encoding.UTF8.GetBytes(json + "\n"));
         }
