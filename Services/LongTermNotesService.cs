@@ -36,6 +36,29 @@ public sealed class LongTermNotesService
         catch { /* best effort */ }
     }
 
+    /// <summary>True when nothing has ever been saved here. Looks at the files and not at what could be
+    /// loaded, so a notebook that can't be read doesn't count as a new user.</summary>
+    public bool IsUnused(string backupFolder)
+    {
+        var folder = GetSubfolderPath(backupFolder);
+        return !Directory.Exists(folder) || !Directory.EnumerateFileSystemEntries(folder).Any();
+    }
+
+    /// <summary>The empty notebook new users start with.</summary>
+    public static Notebook CreateDefaultNotebook()
+    {
+        var page = new LtPage { Id = Guid.NewGuid().ToString("N"), Name = "First page" };
+        var section = new LtSection { Id = Guid.NewGuid().ToString("N"), Name = "General", Pages = { page } };
+        return new Notebook
+        {
+            Id = Guid.NewGuid().ToString("N"),
+            Name = "Main",
+            CurrentSectionId = section.Id,
+            CurrentPageId = page.Id,
+            Sections = { section }
+        };
+    }
+
     /// <summary>Loads every <c>notebook-*.json</c> file in the folder. Returns empty list if folder missing.</summary>
     public List<Notebook> LoadAllNotebooks(string backupFolder)
     {

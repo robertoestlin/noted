@@ -57,6 +57,16 @@ public partial class MainWindow
         foreach (var nb in byId.Values)
             _ltNotebooks.Add(nb);
 
+        if (_longTermNotesService.IsUnused(_backupFolder))
+        {
+            var main = LongTermNotesService.CreateDefaultNotebook();
+            _ltNotebooks.Add(main);
+            _ltIndex.Order.Add(main.Id);
+            _ltIndex.CurrentId = main.Id;
+            MarkLongTermNotebookDirty(main);
+            MarkLongTermIndexDirty();
+        }
+
         // Restore last-selected notebook if still present.
         if (_ltIndex.CurrentId is { Length: > 0 } currentId)
             _ltCurrentNotebook = _ltNotebooks.FirstOrDefault(n => n.Id == currentId);
