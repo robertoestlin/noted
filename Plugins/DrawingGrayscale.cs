@@ -30,7 +30,7 @@ internal sealed partial class DrawingWindow
             _hasUnsavedChanges = true;
     }
 
-    private void SetGrayscale(bool on)
+    internal void SetGrayscale(bool on)
     {
         if (_grayscaleToggle != null)
             _grayscaleToggle.IsChecked = on;

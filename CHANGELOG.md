@@ -4,6 +4,7 @@
 
 - Export all drawings in a tab, ready for printed books and e-books.
 - Other programs can open a drawing for editing, and export drawings, with switches to Noted.exe. See README.
+- Switches for choosing the theme (`--theme`) and grayscale (`--grayscale`) when another program opens a drawing.
 - New drawing theme, Technical book diagrams, with sizes for print and few colors that also look different in grayscale.
 - Grayscale button in drawings (M) shows the drawing in gray. The colors are kept.
 - Databases and actors can be part of a drawing theme, with their own toolbar buttons. Turn them on for your own themes in the theme settings.

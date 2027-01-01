@@ -842,15 +842,8 @@ internal sealed class DrawingTheme
 
 internal sealed class ThemeDisplayNameConverter : IValueConverter
 {
-    private const string BuiltInSuffix = " (built-in)";
-
     public object Convert(object value, System.Type targetType, object parameter, System.Globalization.CultureInfo culture)
-    {
-        var s = value as string ?? string.Empty;
-        return s.EndsWith(BuiltInSuffix, System.StringComparison.Ordinal)
-            ? s[..^BuiltInSuffix.Length]
-            : s;
-    }
+        => DrawingThemeStore.DisplayName(value as string ?? string.Empty);
 
     public object ConvertBack(object value, System.Type targetType, object parameter, System.Globalization.CultureInfo culture)
         => throw new System.NotSupportedException();
@@ -874,6 +867,15 @@ internal static class DrawingThemeStore
 
     public static bool IsBuiltInName(string? name)
         => name != null && name.EndsWith(BuiltInSuffix, System.StringComparison.Ordinal);
+
+    /// <summary>The name as shown in the theme list, without "(built-in)".</summary>
+    public static string DisplayName(string name)
+        => IsBuiltInName(name) ? name[..^BuiltInSuffix.Length] : name;
+
+    /// <summary>Finds a theme by its full name, or else by the name shown in the theme list.</summary>
+    public static DrawingTheme? Find(List<DrawingTheme> themes, string name)
+        => themes.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase))
+            ?? themes.FirstOrDefault(t => string.Equals(DisplayName(t.Name), name, StringComparison.OrdinalIgnoreCase));
 
     private const string DefaultThemeName = "Diagrams Improved" + BuiltInSuffix;
 

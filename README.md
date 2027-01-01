@@ -31,6 +31,10 @@ Edit a drawing. If the file doesn't exist, you start with an empty drawing:
 
     Noted.exe --edit-drawing C:\models\model.json
 
+Choose the theme for new shapes, and show the drawing in gray:
+
+    Noted.exe --edit-drawing C:\models\model.json --theme "Technical book diagrams" --grayscale
+
 Export one or more drawings without showing a window:
 
     Noted.exe --export-drawings a.json b.json --to C:\out\print --type svg --color gray --for print --to C:\out\ebook --type png --color color,gray
@@ -42,6 +46,8 @@ Export one or more drawings without showing a window:
 | `--color` | `color`, `gray` or `color,gray` | `color` |
 | `--for` | `print` (600 dpi, thin lines made thicker) or `ebook` (1,800 px wide) | `ebook` |
 | `--page 115x160` | Page size in mm. A new drawing then starts with the book frame on | The page size in Settings |
+| `--theme "<name>"` | Theme for new shapes, with the name shown in the theme list. Your own themes work too. Only with `--edit-drawing` | The theme used last in Noted |
+| `--grayscale` | `on` or `off`. Only `--grayscale` means `on`. Shows the drawing in gray while editing, like the Grayscale button. Only with `--edit-drawing`; exported images follow `--color` | As the drawing was saved |
 
 - Images are named after the drawing: `model.svg`, and `model-gray.svg` in gray. Images with the same name are replaced.
 - With `--edit-drawing`, the export switches are optional. When any of them is used, the images are exported at every save.

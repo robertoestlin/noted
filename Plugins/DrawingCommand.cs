@@ -34,14 +34,20 @@ internal sealed class DrawingCommand
     private const string ColorSwitch = "--color";
     private const string ForSwitch = "--for";
     private const string PageSwitch = "--page";
+    private const string ThemeSwitch = "--theme";
+    private const string GrayscaleSwitch = "--grayscale";
 
     private static readonly string[] Switches =
-        [EditSwitch, ExportSwitch, ToSwitch, TypeSwitch, ColorSwitch, ForSwitch, PageSwitch];
+        [EditSwitch, ExportSwitch, ToSwitch, TypeSwitch, ColorSwitch, ForSwitch, PageSwitch, ThemeSwitch, GrayscaleSwitch];
 
     public bool Edit { get; private set; }
     public List<string> Files { get; } = [];
     public List<DrawingExportTarget> Targets { get; } = [];
     public (int WidthMm, int HeightMm)? Page { get; private set; }
+    /// <summary>Theme to edit with, as the user wrote it; <c>null</c> means the one used last.</summary>
+    public string? Theme { get; private set; }
+    /// <summary>Whether to show the drawing in gray; <c>null</c> means as it was saved.</summary>
+    public bool? Grayscale { get; private set; }
 
     /// <summary>Whether any of the switches is used. Noted must not open its main window then, also when
     /// the rest is wrong.</summary>
@@ -105,6 +111,13 @@ internal sealed class DrawingCommand
                 case PageSwitch:
                     command.Page = PageSize(Value());
                     break;
+                case ThemeSwitch:
+                    command.Theme = Value();
+                    break;
+                case GrayscaleSwitch:
+                    var hasValue = inlineValue != null || (i + 1 < args.Count && !IsSwitch(args[i + 1]));
+                    command.Grayscale = !hasValue || OnOrOff(name, Value());
+                    break;
                 default:
                     throw new ArgumentException($"Unknown switch or value: {args[i]}");
             }
@@ -112,6 +125,10 @@ internal sealed class DrawingCommand
 
         if (mode.Length == 0)
             throw new ArgumentException($"Use {EditSwitch} <file> or {ExportSwitch} <files>.");
+        if (!command.Edit && command.Theme != null)
+            throw new ArgumentException($"{ThemeSwitch} only works with {EditSwitch}. Shapes keep the look they were drawn with.");
+        if (!command.Edit && command.Grayscale != null)
+            throw new ArgumentException($"{GrayscaleSwitch} only works with {EditSwitch}. Use {ColorSwitch} gray to export in gray.");
         if (!command.Edit && command.Targets.Count == 0)
             command.Targets.Add(new DrawingExportTarget());
         return command;
@@ -135,6 +152,13 @@ internal sealed class DrawingCommand
             throw new ArgumentException($"{name} can be {first} or {second}, not \"{value}\".");
         return (Has(first), Has(second));
     }
+
+    private static bool OnOrOff(string name, string value) => value.ToLowerInvariant() switch
+    {
+        "on" => true,
+        "off" => false,
+        _ => throw new ArgumentException($"{name} can be on or off, not \"{value}\"."),
+    };
 
     private static (int, int) PageSize(string value)
     {
@@ -215,6 +239,8 @@ internal static class DrawingCommandRunner
             var (settings, themeName) = DrawingSettings.Load();
             if (command.Page is var (width, height))
                 settings = settings with { PageWidthMm = width, PageHeightMm = height };
+            if (command.Theme != null)
+                themeName = FindTheme(command.Theme);
 
             CheckOutputs(command);
             if (command.Edit)
@@ -226,6 +252,15 @@ internal static class DrawingCommandRunner
         {
             Finish(app, Error, [], ex.Message);
         }
+    }
+
+    /// <summary>Full name of the theme the user means.</summary>
+    private static string FindTheme(string name)
+    {
+        var themes = DrawingThemeStore.Load();
+        return DrawingThemeStore.Find(themes, name)?.Name
+            ?? throw new ArgumentException($"There is no drawing theme named {name}. The themes are: "
+                + string.Join(", ", themes.Select(t => DrawingThemeStore.DisplayName(t.Name))) + ".");
     }
 
     // ---- Export ----
@@ -356,6 +391,8 @@ internal static class DrawingCommandRunner
         {
             WindowStartupLocation = WindowStartupLocation.CenterScreen,
         };
+        if (command.Grayscale is { } grayscale)
+            window.SetGrayscale(grayscale);
         window.Closed += (_, _) => Finish(app,
             result.Version == null ? ClosedWithoutSaving : result.Errors.Count > 0 ? Error : Done, [result]);
         window.Show();
