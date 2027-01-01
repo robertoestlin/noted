@@ -101,7 +101,7 @@ if [ ! -f "${ROOT}/${EXE}" ]; then
 fi
 
 # The glob also stages the removal of the previous version's exe.
-git add -A -- MainWindow.xaml Noted.csproj 'dist/win-x64/Noted*.exe' dist/doc-packages/
+git add -A -- MainWindow.xaml Noted.csproj 'dist/win-x64/Noted*.exe'
 git commit -m "Publish binary for Noted ${NEW}"
 if [ "${FORCE_PUSH_TAG}" -eq 1 ]; then
   git tag -f "${TAG}"

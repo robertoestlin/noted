@@ -592,7 +592,7 @@ public sealed class WindowSettings
 
     public int? CloudSaveHours { get; set; }
     public int? CloudSaveMinutes { get; set; }
-    public bool FridayFeelingEnabled { get; set; } = true;
+    public bool FridayFeelingEnabled { get; set; }
     public bool FancyBulletsEnabled { get; set; }
     public bool WrapLongLinesVisually { get; set; } = true;
     public int VisualLineWrapColumn { get; set; } = 150;

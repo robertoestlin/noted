@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Copy General documentation package for repo/GitHub (maintainer machine: default Noted backup path).
-# Source: canonical on-disk name (.docp = zip of package.json + pages + images).
-GENERAL_DOC_SRC="c:/tools/backup/noted/doc-packages/noted-general.docp"
-
 PROJECT="Noted.csproj"
 RID="win-x64"
 CONFIG="Release"
@@ -28,8 +24,8 @@ if ! [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
 fi
 VERSIONED_EXE="Noted-${VERSION}.exe"
 
-# WSL: its own dotnet is a Linux SDK, which can't build a WPF app, and it can't open c:/ paths.
-# Use the Windows SDK and translate Windows paths. Git Bash on Windows needs neither.
+# WSL: its own dotnet is a Linux SDK, which can't build a WPF app.
+# Use the Windows SDK. Git Bash on Windows doesn't need this.
 DOTNET="dotnet"
 if command -v wslpath >/dev/null 2>&1; then
   if command -v dotnet.exe >/dev/null 2>&1; then
@@ -37,7 +33,6 @@ if command -v wslpath >/dev/null 2>&1; then
   else
     DOTNET="/mnt/c/Program Files/dotnet/dotnet.exe"
   fi
-  GENERAL_DOC_SRC="$(wslpath -u "${GENERAL_DOC_SRC}")"
 fi
 
 echo "Publishing ${PROJECT} to ${OUTDIR} ..."
@@ -67,17 +62,3 @@ echo "  ${OUTDIR}"
 echo
 echo "Main executable:"
 echo "  ${OUTDIR}/${VERSIONED_EXE}"
-
-DOC_PKG_DIR="${ROOT}/dist/doc-packages"
-DOC_PKG_DEST="${DOC_PKG_DIR}/noted-general.docp"
-mkdir -p "${DOC_PKG_DIR}"
-if [ ! -f "${GENERAL_DOC_SRC}" ]; then
-  echo "error: General doc package not found at ${GENERAL_DOC_SRC}" >&2
-  exit 1
-fi
-# Remove the previous .json copy so the dist folder doesn't keep stale formats.
-rm -f "${DOC_PKG_DIR}/noted-general.doc-package.json"
-cp -f "${GENERAL_DOC_SRC}" "${DOC_PKG_DEST}"
-echo
-echo "Copied General doc package to:"
-echo "  ${DOC_PKG_DEST}"

@@ -317,7 +317,7 @@ public partial class MainWindow : Window
     private readonly SolidColorBrush _selectedHighlightedLineBrush = new(DefaultSelectedHighlightedLineColor);
     private readonly SolidColorBrush _criticalHighlightedLineBrush = new(DefaultCriticalHighlightedLineColor);
     private readonly SolidColorBrush _selectedCriticalHighlightedLineBrush = new(DefaultSelectedCriticalHighlightedLineColor);
-    private bool _isFridayFeelingEnabled = true;
+    private bool _isFridayFeelingEnabled;
     private bool _fancyBulletsEnabled;
     private bool _wrapLongLinesVisually = true;
     private int _visualLineWrapColumn = DefaultVisualLineWrapColumn;

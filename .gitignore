@@ -483,13 +483,11 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# Publish artifacts: keep only distributable exe + shipped doc packages JSON
+# Publish artifacts: keep only the distributable exe
 dist/*
 !dist/win-x64/
-!dist/doc-packages/
 dist/win-x64/*
 !dist/win-x64/*.exe
 !dist/win-x64/*.bin
-!dist/doc-packages/**
 .$drawing_new_features.drawio.dtmp
 *.drawio.bkp

@@ -1162,7 +1162,7 @@ public partial class MainWindow
         _uptimeHeartbeatSeconds = DefaultUptimeHeartbeatSeconds;
         _writeUptimeHeartbeatInNoted = true;
         _useStandaloneHeartbeatApp = false;
-        _isFridayFeelingEnabled = true;
+        _isFridayFeelingEnabled = false;
         _fancyBulletsEnabled = false;
         _wrapLongLinesVisually = true;
         _visualLineWrapColumn = DefaultVisualLineWrapColumn;
