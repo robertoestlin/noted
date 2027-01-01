@@ -591,6 +591,8 @@ internal sealed class DrawingTheme
     public List<ThemeToolStyle> Arrows { get; set; } = new();
     public List<ThemeToolStyle> Texts { get; set; } = new();
     public List<ThemeToolStyle> Freehands { get; set; } = new();
+    public List<ThemeToolStyle> Databases { get; set; } = new();
+    public List<ThemeToolStyle> Actors { get; set; } = new();
 
     public int ActiveRectangleIndex { get; set; }
     public int ActiveEllipseIndex { get; set; }
@@ -599,6 +601,8 @@ internal sealed class DrawingTheme
     public int ActiveArrowIndex { get; set; }
     public int ActiveTextIndex { get; set; }
     public int ActiveFreehandIndex { get; set; }
+    public int ActiveDatabaseIndex { get; set; }
+    public int ActiveActorIndex { get; set; }
 
     // Legacy singletons retained for read-only back-compat from older theme files.
     public ThemeToolStyle? Rectangle { get; set; }
@@ -657,6 +661,10 @@ internal sealed class DrawingTheme
         EnsureVariantList(Arrows, Arrow!);
         EnsureVariantList(Texts, Text!);
         EnsureVariantList(Freehands, Freehand!);
+        // Databases and actors are opt-in too. Until a theme defines them, "All objects" has them
+        // with the user's own defaults.
+        EnsureVariantList(Databases, ShapeSeed(Rectangles[0].Fill), defaultFirstEnabled: false);
+        EnsureVariantList(Actors, ShapeSeed("Transparent"), defaultFirstEnabled: false);
 
         ActiveRectangleIndex = ClampActiveIndex(Rectangles, ActiveRectangleIndex);
         ActiveEllipseIndex = ClampActiveIndex(Ellipses, ActiveEllipseIndex);
@@ -665,6 +673,24 @@ internal sealed class DrawingTheme
         ActiveArrowIndex = ClampActiveIndex(Arrows, ActiveArrowIndex);
         ActiveTextIndex = ClampActiveIndex(Texts, ActiveTextIndex);
         ActiveFreehandIndex = ClampActiveIndex(Freehands, ActiveFreehandIndex);
+        ActiveDatabaseIndex = ClampActiveIndex(Databases, ActiveDatabaseIndex);
+        ActiveActorIndex = ClampActiveIndex(Actors, ActiveActorIndex);
+    }
+
+    /// <summary>The look of the first rectangle, without its size.</summary>
+    private ThemeToolStyle ShapeSeed(string fill)
+    {
+        var style = Rectangles[0].Clone();
+        style.Fill = fill;
+        style.Width = style.Height = 0;
+        return style;
+    }
+
+    /// <summary>Whether the theme has an enabled variant of <paramref name="kind"/>.</summary>
+    public bool Offers(string kind)
+    {
+        EnsureToolStyles();
+        return GetVariants(kind).Any(v => v.Enabled);
     }
 
     private static void EnsureVariantList(List<ThemeToolStyle> list, ThemeToolStyle primary, bool defaultFirstEnabled = true)
@@ -702,6 +728,8 @@ internal sealed class DrawingTheme
         "arrow" => Arrows,
         "text" => Texts,
         "freehand" => Freehands,
+        "db" => Databases,
+        "actor" => Actors,
         _ => Rectangles,
     };
 
@@ -714,6 +742,8 @@ internal sealed class DrawingTheme
         "arrow" => ActiveArrowIndex,
         "text" => ActiveTextIndex,
         "freehand" => ActiveFreehandIndex,
+        "db" => ActiveDatabaseIndex,
+        "actor" => ActiveActorIndex,
         _ => 0,
     };
 
@@ -728,6 +758,8 @@ internal sealed class DrawingTheme
             case "arrow": ActiveArrowIndex = idx; break;
             case "text": ActiveTextIndex = idx; break;
             case "freehand": ActiveFreehandIndex = idx; break;
+            case "db": ActiveDatabaseIndex = idx; break;
+            case "actor": ActiveActorIndex = idx; break;
         }
     }
 
@@ -794,6 +826,8 @@ internal sealed class DrawingTheme
         Arrows = Arrows.Select(s => s.Clone()).ToList(),
         Texts = Texts.Select(s => s.Clone()).ToList(),
         Freehands = Freehands.Select(s => s.Clone()).ToList(),
+        Databases = Databases.Select(s => s.Clone()).ToList(),
+        Actors = Actors.Select(s => s.Clone()).ToList(),
         ActiveRectangleIndex = ActiveRectangleIndex,
         ActiveEllipseIndex = ActiveEllipseIndex,
         ActiveDiamondIndex = ActiveDiamondIndex,
@@ -801,6 +835,8 @@ internal sealed class DrawingTheme
         ActiveArrowIndex = ActiveArrowIndex,
         ActiveTextIndex = ActiveTextIndex,
         ActiveFreehandIndex = ActiveFreehandIndex,
+        ActiveDatabaseIndex = ActiveDatabaseIndex,
+        ActiveActorIndex = ActiveActorIndex,
     };
 }
 
@@ -1116,11 +1152,9 @@ internal sealed class DrawingLooseObjectStyles
     /// of the theme system (no toolbar variants, no theme-settings tab); it lives only here so
     /// the All-objects icon can carry persistent defaults across sessions.</summary>
     public ThemeToolStyle? Line { get; set; }
-    /// <summary>Loose "actor" (stick-figure) style. Like line, not part of the theme system —
-    /// only an All-objects icon, persisted defaults live here.</summary>
+    /// <summary>Loose "actor" (stick-figure) style, used from the All-objects icon.</summary>
     public ThemeToolStyle? Actor { get; set; }
-    /// <summary>Loose "db" (cylinder) style. Like line/actor, loose-only with persistent
-    /// defaults stored here.</summary>
+    /// <summary>Loose "db" (cylinder) style, used from the All-objects icon.</summary>
     public ThemeToolStyle? Db { get; set; }
 
     public ThemeToolStyle? Get(string kind) => kind switch
@@ -1927,6 +1961,8 @@ internal sealed class DrawingWorkspaceDto
     /// <summary>Whether the book frame is on for this drawing. Off for drawings saved before the
     /// frame existed.</summary>
     public bool FrameVisible { get; set; }
+    /// <summary>Whether the drawing is shown in grayscale. Items always keep their real colors.</summary>
+    public bool Grayscale { get; set; }
     public double FrameX { get; set; }
     public double FrameY { get; set; }
     public List<DrawItemDto> Items { get; set; } = new();
@@ -2182,6 +2218,7 @@ internal sealed partial class DrawingWindow : Window
     private string? _looseObjectActiveKind;
 
     private StackPanel? _toolsPanel;
+    private StackPanel? _toolbarActions;
 
     private sealed record ToolBarTag(Tool Tool, string? Kind, int VariantIndex);
 
@@ -2340,6 +2377,7 @@ internal sealed partial class DrawingWindow : Window
         DockPanel.SetDock(topBar, Dock.Top);
 
         _toolsPanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 4, 6, 4) };
+        DockPanel.SetDock(_toolsPanel, Dock.Left);
         topBar.Children.Add(_toolsPanel);
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 4, 6, 4) };
@@ -2355,7 +2393,7 @@ internal sealed partial class DrawingWindow : Window
 
         _themeCombo = new ComboBox
         {
-            Width = 150,
+            Width = 180,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 6, 0),
         };
@@ -2410,6 +2448,7 @@ internal sealed partial class DrawingWindow : Window
         btnGrid.Click += (_, _) => SetGridVisible(!_gridVisible);
         actions.Children.Add(btnGrid);
         actions.Children.Add(BuildFrameToggle());
+        actions.Children.Add(BuildGrayscaleToggle());
 
         var btnSave = MakeButton("Save as PNG");
         btnSave.Click += (_, _) => SavePng();
@@ -2441,6 +2480,8 @@ internal sealed partial class DrawingWindow : Window
         actions.Children.Add(btnInsert);
 
         topBar.Children.Add(actions);
+        _toolbarActions = actions;
+        topBar.SizeChanged += (_, _) => ArrangeToolbar();
         root.Children.Add(topBar);
 
         // ---- Left properties panel ----
@@ -2958,6 +2999,14 @@ internal sealed partial class DrawingWindow : Window
         _ => "rect",
     };
 
+    /// <summary>Whether new databases and actors follow the theme, rather than "All objects".</summary>
+    private bool UsesThemeStyle(string kind)
+        => _looseObjectActiveKind != kind && _activeTheme.Offers(kind);
+
+    /// <summary>The theme variant that gives a shape its default size, if any.</summary>
+    private ThemeToolStyle? VariantForSize(string kind)
+        => kind is "actor" or "db" && !UsesThemeStyle(kind) ? null : _activeTheme.GetActiveVariant(kind);
+
     private Tool ThemeToolSource()
     {
         if (_tool == Tool.Select && PrimarySelection != null)
@@ -2970,12 +3019,10 @@ internal sealed partial class DrawingWindow : Window
     private void ApplyToolProfileFromTheme(DrawingTheme theme, Tool profileTool)
     {
         theme.EnsureToolStyles();
-        // Loose-only kinds (Actor/Db/Line) have no theme variants. They're entered via the
-        // "All objects" panel which calls ApplyToolProfileFromStyle directly with a seeded
-        // loose style; if this method is hit for them anyway, seed from the loose store instead
-        // of falling through to Rectangles.
+        // Lines are never part of a theme, and databases and actors only when the theme has them.
+        // Otherwise they come from "All objects" with the user's own loose style.
         var kind = ToolToKind(profileTool);
-        if (kind is "actor" or "db" or "line")
+        if (kind == "line" || (kind is "actor" or "db" && !UsesThemeStyle(kind)))
         {
             ApplyToolProfileFromStyle(ResolveLooseStyle(kind));
             return;
@@ -3372,6 +3419,8 @@ internal sealed partial class DrawingWindow : Window
             Tool.Text => "text",
             Tool.Freehand => "freehand",
             Tool.Line => "line",
+            Tool.Actor => "actor",
+            Tool.Db => "db",
             _ => "rect",
         };
     }
@@ -3501,7 +3550,7 @@ internal sealed partial class DrawingWindow : Window
         if (_themeGalleryPanel != null)
         {
             _themeGalleryPanel.Children.Clear();
-            foreach (var kind in new[] { "rect", "ellipse", "diamond", "domain", "arrow", "text", "freehand" })
+            foreach (var kind in new[] { "rect", "ellipse", "diamond", "domain", "db", "actor", "arrow", "text", "freehand" })
             {
                 var variants = _activeTheme.GetVariants(kind);
                 var tool = MapDrawKindToTool(kind);
@@ -3587,6 +3636,14 @@ internal sealed partial class DrawingWindow : Window
     /// access). Clicking the same icon a second time exits back to the Select tool.</summary>
     private void OnAllObjectsIconClicked(string kind)
     {
+        // A theme that has databases or actors decides how they look, here as well. Otherwise this icon
+        // would give other colors and sizes than the one in the toolbar.
+        if (kind is "db" or "actor" && _activeTheme.Offers(kind))
+        {
+            SelectTool(MapDrawKindToTool(kind), _activeTheme.GetActiveIndex(kind));
+            return;
+        }
+
         if (_looseObjectActiveKind == kind && _tool != Tool.Select)
         {
             _looseObjectActiveKind = null;
@@ -3648,7 +3705,7 @@ internal sealed partial class DrawingWindow : Window
         }
         else if (kind == "actor")
         {
-            // Actor is loose-only (no theme variants). Black stick figure, transparent fill,
+            // Independent of the theme: black stick figure, transparent fill,
             // 14pt Helvetica label centered below the figure.
             seed = new ThemeToolStyle
             {
@@ -3749,7 +3806,7 @@ internal sealed partial class DrawingWindow : Window
     {
         if (_variantsPanel == null || _variantsHeader == null) return;
         _variantsPanel.Children.Clear();
-        if (kind is not ("rect" or "ellipse" or "diamond" or "domain" or "arrow" or "text" or "freehand"))
+        if (kind is not ("rect" or "ellipse" or "diamond" or "domain" or "arrow" or "text" or "freehand" or "db" or "actor"))
         {
             SetPropertySectionVisibility(_variantsHeader, false);
             SetPropertySectionVisibility(_variantsPanel, false);
@@ -3831,6 +3888,8 @@ internal sealed partial class DrawingWindow : Window
                     it.CornerRadius = st.CornerRadius;
                     break;
                 case "ellipse":
+                case "db":
+                case "actor":
                     it.Fill = ParseBrush(st.Fill);
                     it.Stroke = ParseBrush(st.Stroke);
                     it.TextColor = ParseBrush(st.TextColor);
@@ -4246,11 +4305,38 @@ internal sealed partial class DrawingWindow : Window
         // Domains are opt-in for the same reason — themes without an enabled domain variant don't
         // surface a toolbar button.
         AddVariantToolButtons(Tool.Domain, "domain", "Domain", optional: true);
+        AddVariantToolButtons(Tool.Db, "db", "Database", optional: true);
+        AddVariantToolButtons(Tool.Actor, "actor", "Actor", optional: true);
         AddVariantToolButtons(Tool.Arrow, "arrow", "Arrow (A)");
         AddVariantToolButtons(Tool.Freehand, "freehand", "Freeform (F)");
         AddVariantToolButtons(Tool.Text, "text", "Text (T)");
 
         UpdateToolBarHighlight();
+        ArrangeToolbar();
+    }
+
+    /// <summary>Moves the actions to a row of their own when the window is too narrow for the tools and
+    /// the actions side by side.</summary>
+    private void ArrangeToolbar()
+    {
+        if (_toolsPanel?.Parent is not DockPanel bar || _toolbarActions == null || bar.ActualWidth <= 0) return;
+
+        static double WidthOf(StackPanel panel)
+        {
+            var width = panel.Margin.Left + panel.Margin.Right;
+            foreach (UIElement child in panel.Children)
+            {
+                if (!child.IsMeasureValid)
+                    child.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                width += child.DesiredSize.Width;
+            }
+            return width;
+        }
+
+        var oneRow = WidthOf(_toolsPanel) + WidthOf(_toolbarActions) <= bar.ActualWidth;
+        DockPanel.SetDock(_toolsPanel, oneRow ? Dock.Left : Dock.Top);
+        DockPanel.SetDock(_toolbarActions, oneRow ? Dock.Right : Dock.Top);
+        _toolbarActions.HorizontalAlignment = oneRow ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
     }
 
     private void AddVariantToolButtons(Tool tool, string kind, string tooltipBase, bool optional = false)
@@ -4295,10 +4381,12 @@ internal sealed partial class DrawingWindow : Window
         Tool.Rectangle => BuildRectIcon(ParseBrush(st.Stroke), ParseBrush(st.Fill)),
         Tool.Ellipse => BuildEllipseIcon(ParseBrush(st.Stroke), ParseBrush(st.Fill)),
         Tool.Diamond => BuildDiamondIcon(ParseBrush(st.Stroke), ParseBrush(st.Fill)),
-        Tool.Domain => BuildDomainIcon(ParseBrush(st.Stroke), ParseBrush(st.Fill), ParseBrush(st.TextColor)),
-        Tool.Arrow => BuildArrowIcon(ParseBrush(st.Stroke)),
+        Tool.Domain => BuildDomainIcon(ParseBrush(st.Stroke), ParseBrush(st.Fill), ParseBrush(st.TextColor), st.IsDashed),
+        Tool.Arrow => BuildArrowIcon(ParseBrush(st.Stroke), st.IsDashed),
         Tool.Text => BuildTextIcon(ParseBrush(st.TextColor)),
         Tool.Freehand => BuildFreeformIcon(ParseBrush(st.Stroke)),
+        Tool.Db => BuildDbIcon(ParseBrush(st.Stroke), ParseBrush(st.Fill)),
+        Tool.Actor => BuildActorIcon(ParseBrush(st.Stroke)),
         _ => BuildPointerIcon(),
     };
 
@@ -4412,7 +4500,7 @@ internal sealed partial class DrawingWindow : Window
 
     /// <summary>Icon for the Domain object — a small rectangle with a horizontal divider near the
     /// top to suggest the title-strip layout the rendered domain uses.</summary>
-    private static FrameworkElement BuildDomainIcon(Brush stroke, Brush fill, Brush titleColor)
+    private static FrameworkElement BuildDomainIcon(Brush stroke, Brush fill, Brush titleColor, bool dashed = false)
     {
         var canvas = new Canvas
         {
@@ -4426,6 +4514,7 @@ internal sealed partial class DrawingWindow : Window
             Height = 14,
             Stroke = stroke,
             StrokeThickness = 1.6,
+            StrokeDashArray = dashed ? new DoubleCollection { 2, 1.4 } : null,
             Fill = HasVisibleFill(fill) ? fill : Brushes.Transparent,
         });
         var divider = new Line
@@ -4441,11 +4530,11 @@ internal sealed partial class DrawingWindow : Window
         return WrapIcon(canvas);
     }
 
-    private static FrameworkElement BuildArrowIcon(Brush stroke)
+    private static FrameworkElement BuildArrowIcon(Brush stroke, bool dashed = false)
     {
         var path = new System.Windows.Shapes.Path
         {
-            Data = Geometry.Parse("M 1,9 L 17,9 M 12,4 L 17,9 L 12,14"),
+            Data = Geometry.Parse((dashed ? "M 1,9 L 3,9 M 7,9 L 9,9 M 13,9 L 17,9" : "M 1,9 L 17,9") + " M 12,4 L 17,9 L 12,14"),
             Stroke = stroke,
             StrokeThickness = 2,
             StrokeStartLineCap = PenLineCap.Round,
@@ -4804,6 +4893,10 @@ internal sealed partial class DrawingWindow : Window
                 ToggleFrame();
                 e.Handled = true;
                 break;
+            case Key.M:
+                ToggleGrayscale();
+                e.Handled = true;
+                break;
             case Key.V:
                 TogglePropertiesPanel();
                 e.Handled = true;
@@ -5099,10 +5192,7 @@ internal sealed partial class DrawingWindow : Window
 
     private void ApplyDefaultSizeToShape(DrawItem item)
     {
-        // Loose-only kinds (actor/db) don't participate in themes; skip the variant lookup so the
-        // shape doesn't accidentally inherit a Width/Height from the rectangle fallback variant.
-        var variant = item.Kind is "actor" or "db" ? null : _activeTheme.GetActiveVariant(item.Kind);
-        _host.DrawingSettings.DefaultSizes.GetEffective(item.Kind, variant,
+        _host.DrawingSettings.DefaultSizes.GetEffective(item.Kind, VariantForSize(item.Kind),
             out var stdW, out var stdH);
         var p1 = item.P1;
         var dx = item.P2.X - p1.X;
@@ -5468,12 +5558,7 @@ internal sealed partial class DrawingWindow : Window
             }
             else if (_drawingItem.Kind is "rect" or "ellipse" or "diamond" or "domain" or "actor" or "db")
             {
-                // For actor/db (loose-only kinds without theme variants), pass null so the host
-                // skips theme overrides and falls back to the global default for that kind.
-                var variantForSnap = _drawingItem.Kind is "actor" or "db"
-                    ? null
-                    : _activeTheme.GetActiveVariant(_drawingItem.Kind);
-                _host.DrawingSettings.DefaultSizes.GetEffective(_drawingItem.Kind, variantForSnap,
+                _host.DrawingSettings.DefaultSizes.GetEffective(_drawingItem.Kind, VariantForSize(_drawingItem.Kind),
                     out var stdW, out var stdH);
                 _drawingItem.P2 = DrawingShapeSizeSnap.SnapDragCorner(
                     _drawingItem.P1,
@@ -6063,6 +6148,8 @@ internal sealed partial class DrawingWindow : Window
             RenderItem(it, _canvas);
             _itemVisuals[it] = (start, _canvas.Children.Count - start);
         }
+        if (_grayscale)
+            ShowInGrayscale(_canvas.Children);
 
         if (preservedEditor != null && _editingItem != null)
         {
@@ -6103,21 +6190,10 @@ internal sealed partial class DrawingWindow : Window
                 preservedEditor.Width = Math.Max(40, b.Width - 8);
                 preservedEditor.Height = titleHeight;
             }
-            else if (_editingItem.Kind == "actor")
+            else if (_editingItem.Kind is "actor" or "db")
             {
-                var lr = GetActorLabelRect(b);
-                Canvas.SetLeft(preservedEditor, lr.Left);
-                Canvas.SetTop(preservedEditor, lr.Top);
-                preservedEditor.Width = Math.Max(20, lr.Width);
-                preservedEditor.Height = Math.Max(14, lr.Height);
-            }
-            else if (_editingItem.Kind == "db")
-            {
-                var br = GetDbBodyRect(b);
-                Canvas.SetLeft(preservedEditor, br.Left);
-                Canvas.SetTop(preservedEditor, br.Top);
-                preservedEditor.Width = Math.Max(20, br.Width);
-                preservedEditor.Height = Math.Max(14, br.Height);
+                PlaceLabelEditor(preservedEditor, _editingItem,
+                    preservedEditor is TextBox labelBox ? labelBox.Text : _editingItem.Text);
             }
             else if (_editingItem.Kind == "arrow")
             {
@@ -6571,6 +6647,54 @@ internal sealed partial class DrawingWindow : Window
         return new Rect(b.Left + 4, lowerTop, Math.Max(0, b.Width - 8), Math.Max(0, bottomMid - lowerTop));
     }
 
+    /// <summary>Where the label of a database goes: the lower half of the body, or everything below the
+    /// front rim of the top when the text is too tall for that.</summary>
+    private static Rect GetDbTextRect(Rect b, double textHeight)
+    {
+        var body = GetDbBodyRect(b);
+        if (textHeight <= body.Height) return body;
+        var capHeight = Math.Min(b.Height * 0.18, Math.Max(8, b.Height / 4));
+        var top = b.Top + capHeight * 2;
+        // The bottom edge curves down, so text can go a little below the sides.
+        var bottom = b.Bottom - capHeight / 2;
+        return bottom - top > body.Height ? new Rect(body.X, top, body.Width, bottom - top) : body;
+    }
+
+    private static Size MeasureLabel(DrawItem it, string text, double maxWidth)
+    {
+        var tb = new TextBlock
+        {
+            Text = text,
+            FontSize = it.FontSize,
+            FontFamily = it.FontFamily,
+            TextWrapping = double.IsInfinity(maxWidth) ? TextWrapping.NoWrap : TextWrapping.Wrap,
+        };
+        tb.Measure(new Size(maxWidth, double.PositiveInfinity));
+        return tb.DesiredSize;
+    }
+
+    /// <summary>Places the text editor of a database or actor where its label is drawn.</summary>
+    private static void PlaceLabelEditor(FrameworkElement editor, DrawItem it, string text)
+    {
+        var b = GetBounds(it);
+        Rect r;
+        if (it.Kind == "db")
+        {
+            r = GetDbTextRect(b, MeasureLabel(it, text, Math.Max(0, b.Width - 8)).Height);
+        }
+        else
+        {
+            // Names may be wider than the figure and are centered below it.
+            r = GetActorLabelRect(b);
+            var width = Math.Max(r.Width, MeasureLabel(it, text, double.PositiveInfinity).Width + 12);
+            r = new Rect(r.X + (r.Width - width) / 2, r.Y, width, r.Height);
+        }
+        Canvas.SetLeft(editor, r.Left);
+        Canvas.SetTop(editor, r.Top);
+        editor.Width = Math.Max(20, r.Width);
+        editor.Height = Math.Max(14, r.Height);
+    }
+
     /// <summary>Renders a stick-figure actor inside <paramref name="it"/>'s bounds. The figure is
     /// scaled to the bounding box: head ~22% of figure height (above the label strip), torso +
     /// arms + legs scale proportionally. Label sits below the figure in
@@ -6665,8 +6789,7 @@ internal sealed partial class DrawingWindow : Window
     /// covers the entire visible cylinder silhouette (top cap + body + bottom bulge) in a single
     /// closed path so the user's fill color paints the whole shape, not just the rectangular
     /// body. A second stroked path on top draws the front rim of the top cap (the curved line
-    /// that makes the shape read as 3D). Text label is centered in
-    /// <see cref="GetDbBodyRect"/> — the lower half of the body section.</summary>
+    /// that makes the shape read as 3D). Text label is centered in <see cref="GetDbTextRect"/>.</summary>
     private void RenderDb(DrawItem it, Canvas surface)
     {
         var b = GetBounds(it);
@@ -6719,7 +6842,8 @@ internal sealed partial class DrawingWindow : Window
 
         if (!string.IsNullOrEmpty(it.Text) && !ReferenceEquals(it, _editingItem))
         {
-            var bodyRect = GetDbBodyRect(b);
+            var textHeight = MeasureLabel(it, it.Text, Math.Max(0, b.Width - 8)).Height;
+            var textRect = GetDbTextRect(b, textHeight);
             var tb = new TextBlock
             {
                 Text = it.Text,
@@ -6728,13 +6852,11 @@ internal sealed partial class DrawingWindow : Window
                 Foreground = it.TextColor,
                 TextAlignment = TextAlignment.Center,
                 TextWrapping = TextWrapping.Wrap,
-                Width = Math.Max(0, bodyRect.Width),
+                Width = Math.Max(0, textRect.Width),
                 IsHitTestVisible = false,
             };
-            tb.Measure(new Size(bodyRect.Width, bodyRect.Height));
-            var th = tb.DesiredSize.Height;
-            Canvas.SetLeft(tb, bodyRect.Left);
-            Canvas.SetTop(tb, bodyRect.Top + Math.Max(0, (bodyRect.Height - th) / 2));
+            Canvas.SetLeft(tb, textRect.Left);
+            Canvas.SetTop(tb, textRect.Top + Math.Max(0, (textRect.Height - textHeight) / 2));
             surface.Children.Add(tb);
         }
     }
@@ -6939,7 +7061,7 @@ internal sealed partial class DrawingWindow : Window
             // Domain titles are a single line that sits in a fixed-height strip; accepting Return
             // there would push the rest of the title outside the strip with no recourse.
             AcceptsReturn = !isDomainTitle,
-            TextWrapping = isShapeContainer ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            TextWrapping = isShapeContainer && it.Kind != "actor" ? TextWrapping.Wrap : TextWrapping.NoWrap,
             HorizontalContentAlignment = isShapeContainer || isArrowLabel || isDomainTitle ? HorizontalAlignment.Center : HorizontalAlignment.Left,
             VerticalContentAlignment = isShapeContainer || isArrowLabel ? VerticalAlignment.Center : (isDomainTitle ? VerticalAlignment.Top : VerticalAlignment.Top),
         };
@@ -6978,27 +7100,9 @@ internal sealed partial class DrawingWindow : Window
             w = Math.Max(40, b.Width - 8);
             h = Math.Max(22, Math.Min(b.Height - 8, it.FontSize * 1.6));
         }
-        else if (it.Kind == "actor")
+        else if (isArrowLabel || it.Kind is "actor" or "db")
         {
-            // Actor label sits in the reserved strip beneath the stick figure.
-            var lr = GetActorLabelRect(b);
-            left = lr.Left;
-            top = lr.Top;
-            w = Math.Max(20, lr.Width);
-            h = Math.Max(14, lr.Height);
-        }
-        else if (it.Kind == "db")
-        {
-            // Db label sits centered in the cylinder body (between the top and bottom caps).
-            var br = GetDbBodyRect(b);
-            left = br.Left;
-            top = br.Top;
-            w = Math.Max(20, br.Width);
-            h = Math.Max(14, br.Height);
-        }
-        else if (isArrowLabel)
-        {
-            // Placed by LayoutArrowLabelElement below.
+            // Placed by LayoutArrowLabelElement or PlaceLabelEditor below.
             left = top = w = h = 0;
         }
         else if (isFreshTextItem)
@@ -7018,6 +7122,10 @@ internal sealed partial class DrawingWindow : Window
         if (isArrowLabel)
         {
             LayoutArrowLabelElement(box, GetArrowLabelPlacement(it, it.Text, _canvas, GetArrowPathPoints(it)));
+        }
+        else if (it.Kind is "actor" or "db")
+        {
+            PlaceLabelEditor(box, it, box.Text);
         }
         else
         {
@@ -7082,6 +7190,10 @@ internal sealed partial class DrawingWindow : Window
             else if (it.Kind == "diamond")
             {
                 ResizeDiamondForContent(it, box, text, typeface, dpi);
+            }
+            else if (it.Kind is "actor" or "db")
+            {
+                PlaceLabelEditor(box, it, text);
             }
             else if (it.Kind == "text")
             {
@@ -7154,6 +7266,9 @@ internal sealed partial class DrawingWindow : Window
 
         _canvas.Children.Add(box);
         _activeEditor = box;
+        // The label is already painted; without this it would show behind the text being typed.
+        if (it.Kind is "actor" or "db")
+            Redraw();
 
         Dispatcher.BeginInvoke(new Action(() =>
         {
@@ -7582,6 +7697,13 @@ internal sealed partial class DrawingWindow : Window
     /// Falls back to <see cref="GetBounds"/> for non-arrow kinds.</summary>
     private Rect GetItemVisualBounds(DrawItem it)
     {
+        if (it.Kind == "actor")
+        {
+            // Long names stick out on both sides of the figure.
+            var figure = GetBounds(it);
+            figure.Union(GetPaintedBounds(it));
+            return figure;
+        }
         if (it.Kind != "arrow")
             return GetBounds(it);
 
@@ -7617,6 +7739,7 @@ internal sealed partial class DrawingWindow : Window
             CanvasHeight = _canvas.Height,
             GridVisible = _gridVisible,
             FrameVisible = _frameVisible,
+            Grayscale = _grayscale,
             FrameX = _frameOrigin.X,
             FrameY = _frameOrigin.Y,
         };
@@ -7791,6 +7914,7 @@ internal sealed partial class DrawingWindow : Window
         // ApplyWorkspace but skip this so browsing older versions doesn't override the user's
         // current grid choice mid-session — only the initial load and explicit reopens use it.
         SetGridVisible(workspace.GridVisible);
+        SetGrayscale(workspace.Grayscale);
         SetFrame(workspace.FrameVisible, new Point(workspace.FrameX, workspace.FrameY));
         // A freshly-loaded workspace is the on-disk truth — nothing to prompt about until the
         // user actually edits something.
@@ -8433,6 +8557,70 @@ internal static class DrawingThemePreview
         c.Children.Add(label);
     }
 
+    public static void AppendDb(Canvas c, ThemeToolStyle st, double x, double y, double w, double h)
+    {
+        const double ry = 8;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        string F(double v) => v.ToString(inv);
+        void AppendPath(string data, Brush? fill) => c.Children.Add(new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse(data),
+            Fill = fill,
+            Stroke = DrawingWindow.ParseBrush(st.Stroke),
+            StrokeThickness = st.Thickness,
+            IsHitTestVisible = false,
+        });
+        var arc = $"A {F(w / 2)},{F(ry)} 0 0";
+        AppendPath($"M {F(x)},{F(y + ry)} {arc} 1 {F(x + w)},{F(y + ry)} L {F(x + w)},{F(y + h - ry)} {arc} 1 {F(x)},{F(y + h - ry)} Z",
+            DrawingWindow.ParseBrush(st.Fill));
+        AppendPath($"M {F(x)},{F(y + ry)} {arc} 0 {F(x + w)},{F(y + ry)}", null);
+        AppendCentered(c, st, "Aa", x + w / 2, y + ry * 2, 11);
+    }
+
+    public static void AppendActor(Canvas c, ThemeToolStyle st, double centerX, double y)
+    {
+        var stroke = DrawingWindow.ParseBrush(st.Stroke);
+        var head = new Ellipse
+        {
+            Width = 12,
+            Height = 12,
+            Fill = DrawingWindow.ParseBrush(st.Fill),
+            Stroke = stroke,
+            StrokeThickness = st.Thickness,
+            IsHitTestVisible = false,
+        };
+        Canvas.SetLeft(head, centerX - 6);
+        Canvas.SetTop(head, y);
+        c.Children.Add(head);
+        var body = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse("M 0,12 L 0,25 M -12,16 L 12,16 M 0,25 L -9,37 M 0,25 L 9,37"),
+            Stroke = stroke,
+            StrokeThickness = st.Thickness,
+            IsHitTestVisible = false,
+        };
+        Canvas.SetLeft(body, centerX);
+        Canvas.SetTop(body, y);
+        c.Children.Add(body);
+        AppendCentered(c, st, "Actor", centerX, y + 38, 10);
+    }
+
+    private static void AppendCentered(Canvas c, ThemeToolStyle st, string text, double centerX, double top, double fontSize)
+    {
+        var label = new TextBlock
+        {
+            Text = text,
+            FontSize = fontSize,
+            FontFamily = SafeFont(st.FontFamilyName),
+            Foreground = DrawingWindow.ParseBrush(st.TextColor),
+            IsHitTestVisible = false,
+        };
+        label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        Canvas.SetLeft(label, centerX - label.DesiredSize.Width / 2);
+        Canvas.SetTop(label, top);
+        c.Children.Add(label);
+    }
+
     public static void AppendDomain(Canvas c, ThemeToolStyle st, double x, double y, double w, double h)
     {
         // Domain preview: matches the live renderer — a rectangle with the title text in a
@@ -8612,6 +8800,8 @@ internal sealed class ThemeSettingsWindow : Window
         ["arrow"] = new(),
         ["text"] = new(),
         ["freehand"] = new(),
+        ["db"] = new(),
+        ["actor"] = new(),
     };
 
     // Per-kind tab panel (rebuilt on theme change, add/remove variant).
@@ -8834,7 +9024,7 @@ internal sealed class ThemeSettingsWindow : Window
         foreach (var (kind, header) in new[]
         {
             ("rect", "Rectangle"), ("ellipse", "Circle"), ("diamond", "Diamond"),
-            ("domain", "Domain"),
+            ("domain", "Domain"), ("db", "Database"), ("actor", "Actor"),
             ("arrow", "Arrow"), ("text", "Text"), ("freehand", "Freeform"),
         })
         {
@@ -9006,6 +9196,8 @@ internal sealed class ThemeSettingsWindow : Window
                 BuildShapeFields(sp, ui, includeFill: true, includeText: true, includeCorner: false, kind, index);
                 break;
             case "diamond":
+            case "db":
+            case "actor":
                 BuildShapeFields(sp, ui, includeFill: true, includeText: true, includeCorner: false, kind, index);
                 break;
             case "domain":
@@ -9144,7 +9336,7 @@ internal sealed class ThemeSettingsWindow : Window
             ui.Corner.TextChanged += (_, _) => MutateVariant(kind, index, s => { if (double.TryParse(ui.Corner!.Text, out var v)) s.CornerRadius = Math.Max(0, v); });
         }
 
-        if (kind is "rect" or "ellipse" or "diamond" or "domain")
+        if (kind is "rect" or "ellipse" or "diamond" or "domain" or "db" or "actor")
             BuildCustomSizeFields(sp, ui, kind, index);
     }
 
@@ -9201,6 +9393,8 @@ internal sealed class ThemeSettingsWindow : Window
         "ellipse" => (_globalDefaultSizes.EllipseWidth, _globalDefaultSizes.EllipseHeight),
         "diamond" => (_globalDefaultSizes.DiamondWidth, _globalDefaultSizes.DiamondHeight),
         "domain" => (_globalDefaultSizes.DomainWidth, _globalDefaultSizes.DomainHeight),
+        "db" => (MainWindow.DefaultDrawingDbWidth, MainWindow.DefaultDrawingDbHeight),
+        "actor" => (MainWindow.DefaultDrawingActorWidth, MainWindow.DefaultDrawingActorHeight),
         _ => (0, 0),
     };
 
@@ -9437,6 +9631,8 @@ internal sealed class ThemeSettingsWindow : Window
         Section("Circle", _editing.Ellipses, (st, top) => DrawingThemePreview.AppendEllipse(_previewCanvas!, st, x, top, w, 36), 42);
         Section("Diamond", _editing.Diamonds, (st, top) => DrawingThemePreview.AppendDiamond(_previewCanvas!, st, x, top, w, 36), 42);
         Section("Domain", _editing.Domains, (st, top) => DrawingThemePreview.AppendDomain(_previewCanvas!, st, x, top, w, 44), 50);
+        Section("Database", _editing.Databases, (st, top) => DrawingThemePreview.AppendDb(_previewCanvas!, st, x + w / 2 - 32, top, 64, 50), 56);
+        Section("Actor", _editing.Actors, (st, top) => DrawingThemePreview.AppendActor(_previewCanvas!, st, x + w / 2, top), 58);
         Section("Arrow", _editing.Arrows, (st, top) => DrawingThemePreview.AppendArrow(_previewCanvas!, st, new Point(x + 12, top + 14), new Point(x + w - 4, top + 4)), 22);
         Section("Text", _editing.Texts, (st, top) => DrawingThemePreview.AppendText(_previewCanvas!, st, x + 2, top, "Sample text"), 26);
         Section("Freeform", _editing.Freehands, (st, top) => DrawingThemePreview.AppendFreehand(_previewCanvas!, st, x, top + 10, w), 26);

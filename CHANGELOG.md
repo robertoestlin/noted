@@ -4,6 +4,11 @@
 
 - Export all drawings in a tab, ready for printed books and e-books.
 - Other programs can open a drawing for editing, and export drawings, with switches to Noted.exe. See README.
+- New drawing theme, Technical book diagrams, with sizes for print and few colors that also look different in grayscale.
+- Grayscale button in drawings (M) shows the drawing in gray. The colors are kept.
+- Databases and actors can be part of a drawing theme, with their own toolbar buttons. Turn them on for your own themes in the theme settings.
+- Long database names use more of the cylinder, and long actor names are no longer cut off in the image.
+- The last letter of text on arrows no longer disappears.
 - Book frame in drawings shows how much room there is on the page.
 - Create a drawing by right-clicking in the text. The drawing window opens maximized.
 - Double-click a drawing in the text to edit it.

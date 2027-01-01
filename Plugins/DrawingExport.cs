@@ -145,7 +145,7 @@ internal static class DrawingExporter
         return (byte)Math.Round(Math.Clamp(s, 0, 1) * 255);
     }
 
-    private static Brush? ToGray(Brush? brush)
+    public static Brush? ToGray(Brush? brush)
     {
         switch (brush)
         {

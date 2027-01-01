@@ -83,19 +83,25 @@ internal sealed partial class DrawingWindow
         var dpi = VisualTreeHelper.GetDpi(visual).PixelsPerDip;
         var display = string.IsNullOrEmpty(text) ? " " : text;
         var typeface = new Typeface(arrow.FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        var ft = new FormattedText(
+        FormattedText Format(TextFormattingMode mode) => new(
             display,
             CultureInfo.CurrentCulture,
             FlowDirection.LeftToRight,
             typeface,
             arrow.FontSize,
             Brushes.Black,
+            null,
+            mode,
             dpi)
         {
             MaxTextWidth = maxWidth,
         };
-        var w = Math.Min(maxWidth, Math.Max(ft.Width, 8));
-        var h = Math.Max(arrow.FontSize, ft.Height);
+        var ft = Format(TextFormattingMode.Ideal);
+        // Exports use exact letter widths and the screen whole pixels, which are often wider. With room
+        // for only one of them, the last letter would wrap out of sight in the other.
+        var onScreen = Format(TextFormattingMode.Display);
+        var w = Math.Min(maxWidth, Math.Max(Math.Max(ft.Width, onScreen.Width), 8));
+        var h = Math.Max(arrow.FontSize, Math.Max(ft.Height, onScreen.Height));
         // The line height includes room for accents and descenders that most labels don't use. The gap
         // in the line follows the letters instead (relative to the center of the label).
         var inkBottom = ft.Height + ft.OverhangAfter;
