@@ -56,6 +56,12 @@ internal static class DrawingSnapGuides
         var (spaceDx, horizontalGap) = SnapSpacingHorizontal(proposed, sameRow, snapDistance);
         var (spaceDy, verticalGap) = SnapSpacingVertical(proposed, sameColumn, snapDistance);
 
+        // Even spacing wins over lining up, so drop the lines the shape was just moved away from.
+        if (Math.Abs(spaceDx) > SameAlignmentTolerance)
+            guides.RemoveAll(g => g.IsVertical);
+        if (Math.Abs(spaceDy) > SameAlignmentTolerance)
+            guides.RemoveAll(g => !g.IsVertical);
+
         // Measure from where the shape ends up and not from the mouse, so that all the equal gaps
         // stay marked for as long as the shape sticks.
         var snapped = Offset(proposed, spaceDx, spaceDy);
@@ -268,8 +274,15 @@ internal static class DrawingSnapGuides
             ConsiderSnap(proposed.Left, gap.Second.Right + gap.Size, snapDistance, ref bestDx);
             if (bestDx != before) matched = gap.Size;
             before = bestDx;
-            ConsiderSnap(proposed.Left, gap.Second.Left - gap.Size - proposed.Width, snapDistance, ref bestDx);
+            ConsiderSnap(proposed.Left, gap.First.Left - gap.Size - proposed.Width, snapDistance, ref bestDx);
             if (bestDx != before) matched = gap.Size;
+
+            // In the middle of the gap, with the same space on both sides.
+            var half = (gap.Size - proposed.Width) / 2;
+            if (half < 1) continue;
+            before = bestDx;
+            ConsiderSnap(proposed.Left, gap.First.Right + half, snapDistance, ref bestDx);
+            if (bestDx != before) matched = half;
         }
 
         var allHorizontal = others.Append(proposed).OrderBy(r => r.Left).ToList();
@@ -315,8 +328,15 @@ internal static class DrawingSnapGuides
             ConsiderSnap(proposed.Top, gap.Second.Bottom + gap.Size, snapDistance, ref bestDy);
             if (bestDy != before) matched = gap.Size;
             before = bestDy;
-            ConsiderSnap(proposed.Top, gap.Second.Top - gap.Size - proposed.Height, snapDistance, ref bestDy);
+            ConsiderSnap(proposed.Top, gap.First.Top - gap.Size - proposed.Height, snapDistance, ref bestDy);
             if (bestDy != before) matched = gap.Size;
+
+            // In the middle of the gap, with the same space on both sides.
+            var half = (gap.Size - proposed.Height) / 2;
+            if (half < 1) continue;
+            before = bestDy;
+            ConsiderSnap(proposed.Top, gap.First.Bottom + half, snapDistance, ref bestDy);
+            if (bestDy != before) matched = half;
         }
 
         var allVertical = others.Append(proposed).OrderBy(r => r.Top).ToList();
