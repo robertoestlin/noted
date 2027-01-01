@@ -1991,6 +1991,8 @@ internal sealed class DrawItemDto
     public bool Direct { get; set; } = true;
     /// <summary>When true, simple arrow head is at P2 (draw end before any canonical swap).</summary>
     public bool SimpleHeadAtP2 { get; set; } = true;
+    /// <summary>Whether the arrow was drawn from P1 to P2. Missing in older drawings, where the head tells.</summary>
+    public bool? DrawnTowardP2 { get; set; }
     /// <summary>Per-arrow perpendicular clearance from anchored shapes (px). Drives the
     /// length of the straight leg leaving/entering a shape for non-direct arrows.</summary>
     public double ClearanceMargin { get; set; } = 35;
@@ -2061,6 +2063,8 @@ internal sealed partial class DrawingWindow : Window
         public ArrowHeadStyle ArrowHead = ArrowHeadStyle.Simple;
         public bool Direct = true;
         public bool SimpleHeadAtP2 = true;
+        /// <summary>Arrow-only: it was drawn from P1 to P2, wherever the head is now.</summary>
+        public bool DrawnTowardP2 = true;
         public double ClearanceMargin = DrawingWindow.DefaultArrowClearanceMargin;
         /// <summary>Line-only: render with a dashed stroke when <c>true</c>.</summary>
         public bool IsDashed;
@@ -2099,6 +2103,7 @@ internal sealed partial class DrawingWindow : Window
             ArrowHead = ArrowHead,
             Direct = Direct,
             SimpleHeadAtP2 = SimpleHeadAtP2,
+            DrawnTowardP2 = DrawnTowardP2,
             ClearanceMargin = ClearanceMargin,
             HorizontalLabelAngleDeg = HorizontalLabelAngleDeg,
             LabelDirection = LabelDirection,
@@ -4920,6 +4925,13 @@ internal sealed partial class DrawingWindow : Window
                     e.Handled = true;
                 }
                 break;
+            case Key.E:
+                if (!_isDrawing && _selection.Any(s => s.Kind == "arrow"))
+                {
+                    CycleArrowHeads();
+                    e.Handled = true;
+                }
+                break;
             case Key.Escape:
                 CommitTextEdit();
                 ClearSelection();
@@ -4955,7 +4967,8 @@ internal sealed partial class DrawingWindow : Window
         {
             foreach (var m in ExpandItemMembers(item))
                 _selection.Add(m);
-            if (item.Kind == "arrow" && !item.Direct)
+            // An arrow being drawn is routed on release. Routing it now could swap its ends and turn the head around.
+            if (item.Kind == "arrow" && !item.Direct && !ReferenceEquals(item, _drawingItem))
             {
                 CommitArrowAnchors(item);
                 EnsureArrowRouteBends(item);
@@ -7777,6 +7790,7 @@ internal sealed partial class DrawingWindow : Window
             ArrowHead = it.ArrowHead.ToString(),
             Direct = it.Direct,
             SimpleHeadAtP2 = it.SimpleHeadAtP2,
+            DrawnTowardP2 = it.Kind == "arrow" ? it.DrawnTowardP2 : null,
             ClearanceMargin = it.ClearanceMargin,
             HorizontalLabelAngleDeg = it.HorizontalLabelAngleDeg,
             LabelDirection = it.LabelDirection.ToString(),
@@ -7826,6 +7840,7 @@ internal sealed partial class DrawingWindow : Window
             ArrowHead = Enum.TryParse<ArrowHeadStyle>(dto.ArrowHead, true, out var ah) ? ah : ArrowHeadStyle.Simple,
             Direct = dto.Direct,
             SimpleHeadAtP2 = dto.SimpleHeadAtP2,
+            DrawnTowardP2 = dto.DrawnTowardP2 ?? dto.SimpleHeadAtP2,
             ClearanceMargin = dto.ClearanceMargin > 0 ? dto.ClearanceMargin : DefaultArrowClearanceMargin,
             HorizontalLabelAngleDeg = Math.Clamp(dto.HorizontalLabelAngleDeg, 0, 89),
             LabelDirection = Enum.TryParse<ArrowLabelDirection>(dto.LabelDirection, true, out var ld) ? ld : ArrowLabelDirection.Automatic,

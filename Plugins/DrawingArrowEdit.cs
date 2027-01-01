@@ -411,6 +411,7 @@ internal sealed partial class DrawingWindow
         arrow.LabelPosition = 1 - arrow.LabelPosition;
         // The head stays where it is on the drawing, at what is now the other end.
         arrow.SimpleHeadAtP2 = !arrow.SimpleHeadAtP2;
+        arrow.DrawnTowardP2 = !arrow.DrawnTowardP2;
         arrow.RouteBends.Clear();
     }
 

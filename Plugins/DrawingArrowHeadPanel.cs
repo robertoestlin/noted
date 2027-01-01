@@ -11,11 +11,15 @@ internal sealed partial class DrawingWindow
     /// <summary>For arrows not drawn yet, in the same order as <see cref="ArrowHeadStyle"/>.</summary>
     private static readonly string[] ArrowHeadChoicesNew = { "None", "One end", "Both ends" };
 
+    private const string ArrowHeadToolTip =
+        "Which ends of the arrow have a head (E): the way it was drawn, both ends, the opposite way, none";
+
     private void BuildArrowHeadControls(Panel panel)
     {
         _arrowStyleHeader = SectionHeader("Arrowheads");
+        _arrowStyleHeader.ToolTip = ArrowHeadToolTip;
         panel.Children.Add(_arrowStyleHeader);
-        _arrowHeadCombo = new ComboBox { Margin = new Thickness(0, 0, 0, 4) };
+        _arrowHeadCombo = new ComboBox { Margin = new Thickness(0, 0, 0, 4), ToolTip = ArrowHeadToolTip };
         _arrowHeadCombo.SelectionChanged += (_, _) =>
         {
             if (_suppressPropertyChanges || _arrowHeadCombo.SelectedIndex < 0) return;
@@ -51,6 +55,34 @@ internal sealed partial class DrawingWindow
             if (_arrowHead == ArrowHeadStyle.Simple)
                 it.SimpleHeadAtP2 = (choice == 2) != IsArrowDrawnBackwards(it);
         }
+        Redraw();
+    }
+
+    /// <summary>The E key: the way the arrow was drawn, both ends, the opposite way, none, and around again.
+    /// Several arrows follow the first one, each in the direction it was drawn.</summary>
+    private void CycleArrowHeads()
+    {
+        var arrows = _selection.Where(i => i.Kind == "arrow").ToList();
+        if (arrows.Count == 0) return;
+
+        var first = arrows[0];
+        var (head, asDrawn) = first.ArrowHead switch
+        {
+            ArrowHeadStyle.None => (ArrowHeadStyle.Simple, true),
+            ArrowHeadStyle.Double => (ArrowHeadStyle.Simple, false),
+            _ when first.SimpleHeadAtP2 == first.DrawnTowardP2 => (ArrowHeadStyle.Double, true),
+            _ => (ArrowHeadStyle.None, true),
+        };
+
+        CommitTextEdit();
+        SnapshotForUndo();
+        _arrowHead = head;
+        foreach (var it in arrows)
+        {
+            it.ArrowHead = head;
+            it.SimpleHeadAtP2 = it.DrawnTowardP2 == asDrawn;
+        }
+        RefreshArrowHeadControls();
         Redraw();
     }
 
