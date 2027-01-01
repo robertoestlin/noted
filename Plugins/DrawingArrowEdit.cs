@@ -30,7 +30,7 @@ internal sealed partial class DrawingWindow
             if (smallest == null || m < smallest.Value)
                 smallest = m;
         }
-        return smallest ?? _host.DrawingArrowClearanceMarginPx;
+        return smallest ?? _host.DrawingSettings.ArrowClearanceMarginPx;
     }
 
     private static bool ArrowSharesAnyAnchorShape(DrawItem a, DrawItem b)

@@ -8,7 +8,7 @@ namespace Noted.Services;
 /// </summary>
 public static class DataFolder
 {
-    private const string OptionName = "--data";
+    internal const string OptionName = "--data";
     private const string DefaultPath = @"c:\tools\backup\noted";
 
     private static readonly (string Folder, bool IsCustom, string? Error) Resolved =

@@ -12,6 +12,13 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (DrawingCommand.IsRequested(e.Args))
+        {
+            base.OnStartup(e);
+            DrawingCommandRunner.Run(this, e.Args);
+            return;
+        }
+
         if (DataFolder.Error != null)
         {
             MessageBox.Show(DataFolder.Error, "Noted", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -19,6 +26,7 @@ public partial class App : Application
         }
 
         AppTheme.Initialize();
+        StartupUri = new Uri("MainWindow.xaml", UriKind.Relative);
         base.OnStartup(e);
     }
 }

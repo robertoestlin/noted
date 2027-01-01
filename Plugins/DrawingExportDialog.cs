@@ -37,7 +37,7 @@ internal static class DrawingExportPlan
 
     public static List<Output> Build(IEnumerable<DrawingExportItem> items, DrawingTabChoices choices, double pageWidthMm, double pageHeightMm)
     {
-        var printWidthPx = (int)Math.Round(pageWidthMm / 25.4 * DrawingExporter.PrintDpi);
+        var printWidthPx = DrawingExporter.PrintWidthPx(pageWidthMm);
         var outputs = new List<Output>();
         foreach (var item in items.Where(i => i.CanExport))
         {
@@ -91,27 +91,29 @@ internal static class DrawingExportPlan
         }
 
         var region = DrawingExporter.GetRegion(item.Model, pageWidthMm, pageHeightMm);
-        var notes = new List<string>();
-        var warning = false;
-        if (item.Model.Frame == null)
-        {
-            notes.Add("No frame.");
-        }
-        else if (!region.InFrame)
-        {
-            notes.Add("No longer fits the book frame, so it is scaled to fit the page.");
-            warning = true;
-        }
+        var notes = DescribeModel(item.Model, region, choices.Print.On, choices.Ebook.On);
+        return (string.Join("\n", notes.Select(n => n.Text)), notes.Any(n => n.Warning));
+    }
 
-        var (textNote, textTooSmall) = DescribeText(item.Model.Texts, region, choices);
-        if (textNote.Length > 0)
-            notes.Add(textNote);
-        return (string.Join("\n", notes), warning || textTooSmall);
+    /// <param name="print">Whether the text has to be readable in print.</param>
+    /// <param name="ebook">Whether the text has to be readable on a phone.</param>
+    public static List<(string Text, bool Warning)> DescribeModel(DrawingExportModel model, DrawingExportRegion region, bool print, bool ebook)
+    {
+        var notes = new List<(string Text, bool Warning)>();
+        if (model.Frame == null)
+            notes.Add(("No frame.", false));
+        else if (!region.InFrame)
+            notes.Add(("No longer fits the book frame, so it is scaled to fit the page.", true));
+
+        var text = DescribeText(model.Texts, region, print, ebook);
+        if (text.Text.Length > 0)
+            notes.Add(text);
+        return notes;
     }
 
     /// <summary>Compares font sizes as the user sees them in the drawing with what the chosen formats
     /// need, and names the texts that have to change.</summary>
-    private static (string Text, bool TooSmall) DescribeText(List<DrawingText> texts, DrawingExportRegion region, DrawingTabChoices choices)
+    private static (string Text, bool Warning) DescribeText(List<DrawingText> texts, DrawingExportRegion region, bool print, bool ebook)
     {
         if (texts.Count == 0)
             return ("", false);
@@ -121,8 +123,8 @@ internal static class DrawingExportPlan
         var phoneSize = 44 * region.Rect.Width / DrawingExporter.EbookWidthPx;
         var smallest = texts.Min(t => t.FontSize);
         // Differences that disappear when rounded to 0.1 pt are not worth a warning.
-        var badPrint = choices.Print.On && Math.Round(smallest * region.PtPerPx, 1) < DrawingBookScale.GoodTextPt;
-        var badPhone = choices.Ebook.On && smallest < phoneSize;
+        var badPrint = print && Math.Round(smallest * region.PtPerPx, 1) < DrawingBookScale.GoodTextPt;
+        var badPhone = ebook && smallest < phoneSize;
         if (!badPrint && !badPhone)
             return ($"Smallest font size: {smallest:0.#}. OK.", false);
 

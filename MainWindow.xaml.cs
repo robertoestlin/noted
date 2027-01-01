@@ -101,8 +101,8 @@ public partial class MainWindow : Window
     private double? _alarmPopupLeft;
     private double? _alarmPopupTop;
 
-    private const string SettingsFileName = "settings.json";
-    private const string SessionStateFileName = "session-state.json";
+    internal const string SettingsFileName = "settings.json";
+    internal const string SessionStateFileName = "session-state.json";
     private const string SafePasteKeysFileName = "safe-paste-keys.json";
     private const string ClosedTabsFileName = "closed-tabs.json";
     private const string SearchFilesHistoryFileName = "plugin-search-files-history.json";

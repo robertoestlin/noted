@@ -1474,21 +1474,21 @@ public partial class MainWindow
         return defaultValue;
     }
 
-    private static int NormalizeDrawingShapeSnapThreshold(int? value)
+    internal static int NormalizeDrawingShapeSnapThreshold(int? value)
     {
         if (value is >= 2 and <= 80)
             return value.Value;
         return DefaultDrawingShapeSizeSnapThresholdPx;
     }
 
-    private static int NormalizeDrawingArrowClearanceMargin(int? value)
+    internal static int NormalizeDrawingArrowClearanceMargin(int? value)
     {
         if (value is >= MinDrawingArrowClearanceMarginPx and <= MaxDrawingArrowClearanceMarginPx)
             return value.Value;
         return DefaultDrawingArrowClearanceMarginPx;
     }
 
-    private static int NormalizeDrawingArrowHorizontalLabelAngle(int? value)
+    internal static int NormalizeDrawingArrowHorizontalLabelAngle(int? value)
     {
         if (value is >= MinDrawingArrowHorizontalLabelAngleDeg and <= MaxDrawingArrowHorizontalLabelAngleDeg)
             return value.Value;

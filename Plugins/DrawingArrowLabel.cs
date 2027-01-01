@@ -21,7 +21,7 @@ internal sealed partial class DrawingWindow
     {
         if (arrow.HorizontalLabelAngleDeg > 0)
             return arrow.HorizontalLabelAngleDeg;
-        return _host.DrawingArrowHorizontalLabelAngleDeg;
+        return _host.DrawingSettings.ArrowHorizontalLabelAngleDeg;
     }
 
     /// <summary>Resolves the actual on-screen angle for an arrow's label from the angle of the line

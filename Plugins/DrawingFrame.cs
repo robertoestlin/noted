@@ -127,7 +127,7 @@ public partial class MainWindow
     internal void UpdateDrawingTabChoices(string? tabId, Action<DrawingTabChoices> change)
         => DrawingTabChoicesStore.Update(_backupFolder, tabId, change);
 
-    private static int NormalizeDrawingPageMm(int? value, int max, int fallback)
+    internal static int NormalizeDrawingPageMm(int? value, int max, int fallback)
         => value is int mm && mm >= MinDrawingPageMm && mm <= max ? mm : fallback;
 }
 
@@ -144,8 +144,8 @@ internal sealed partial class DrawingWindow
     private readonly Dictionary<DrawItem, (int Start, int Count)> _itemVisuals = new();
 
     private Size FrameSize => new(
-        DrawingBookScale.MmToPx(_host.DrawingPageWidthMm),
-        DrawingBookScale.MmToPx(_host.DrawingPageHeightMm));
+        DrawingBookScale.MmToPx(_host.DrawingSettings.PageWidthMm),
+        DrawingBookScale.MmToPx(_host.DrawingSettings.PageHeightMm));
 
     private Rect FrameRect => new(_frameOrigin, FrameSize);
 
@@ -280,7 +280,7 @@ internal sealed partial class DrawingWindow
         }, frame.X - 1, frame.Y - 1);
         Add(new TextBlock
         {
-            Text = $"Book page {_host.DrawingPageWidthMm} × {_host.DrawingPageHeightMm} mm"
+            Text = $"Book page {_host.DrawingSettings.PageWidthMm} × {_host.DrawingSettings.PageHeightMm} mm"
                 + (outside.Count > 0 ? " – marked parts are outside" : ""),
             Foreground = brush,
             FontSize = 11,

@@ -69,39 +69,8 @@ public partial class MainWindow
     private int _drawingArrowClearanceMarginPx = DefaultDrawingArrowClearanceMarginPx;
     private int _drawingArrowHorizontalLabelAngleDeg = DefaultDrawingArrowHorizontalLabelAngleDeg;
 
-    internal void GetDrawingShapeDefaults(string kind, out double standardWidth, out double standardHeight)
-    {
-        switch (kind)
-        {
-            case "rect":
-                standardWidth = _drawingDefaultRectangleWidth;
-                standardHeight = _drawingDefaultRectangleHeight;
-                return;
-            case "diamond":
-                standardWidth = _drawingDefaultDiamondWidth;
-                standardHeight = _drawingDefaultDiamondHeight;
-                return;
-            case "domain":
-                standardWidth = _drawingDefaultDomainWidth;
-                standardHeight = _drawingDefaultDomainHeight;
-                return;
-            case "actor":
-                standardWidth = DefaultDrawingActorWidth;
-                standardHeight = DefaultDrawingActorHeight;
-                return;
-            case "db":
-                standardWidth = DefaultDrawingDbWidth;
-                standardHeight = DefaultDrawingDbHeight;
-                return;
-            default:
-                standardWidth = _drawingDefaultEllipseWidth;
-                standardHeight = _drawingDefaultEllipseHeight;
-                return;
-        }
-    }
-
     /// <summary>Snapshot of the per-kind default sizes, used by <see cref="DrawingWindow"/> to
-    /// compute the effective default size for a given variant (variant override beats global).</summary>
+    /// compute the effective default size for a given variant.</summary>
     internal DrawingDefaultSizes GetDrawingDefaultSizesSnapshot() => new()
     {
         RectangleWidth = _drawingDefaultRectangleWidth,
@@ -113,26 +82,6 @@ public partial class MainWindow
         DomainWidth = _drawingDefaultDomainWidth,
         DomainHeight = _drawingDefaultDomainHeight,
     };
-
-    /// <summary>Returns the effective default size for the given variant: per-variant
-    /// <see cref="ThemeToolStyle.Width"/>/<see cref="ThemeToolStyle.Height"/> if non-zero, else
-    /// the global per-kind default. Either dimension can fall back independently.</summary>
-    internal void GetEffectiveDefaultSize(string kind, ThemeToolStyle? variant,
-        out double width, out double height)
-    {
-        GetDrawingShapeDefaults(kind, out var globalW, out var globalH);
-        width = variant != null && variant.Width > 0 ? variant.Width : globalW;
-        height = variant != null && variant.Height > 0 ? variant.Height : globalH;
-    }
-
-    internal int DrawingShapeSizeSnapThresholdPx => _drawingShapeSizeSnapThresholdPx;
-
-    internal int DrawingArrowClearanceMarginPx => _drawingArrowClearanceMarginPx;
-
-    /// <summary>Global tilt-threshold (deg) at which an arrow label flips to horizontal. <c>0</c>
-    /// means the label always follows the line; otherwise lines tilted more than this many degrees
-    /// off horizontal draw their labels upright. Per-variant theme values override when non-zero.</summary>
-    internal int DrawingArrowHorizontalLabelAngleDeg => _drawingArrowHorizontalLabelAngleDeg;
 
     private void ShowDrawingDialog()
     {
@@ -1057,6 +1006,26 @@ internal sealed class DrawingDefaultSizes
         DomainWidth = DomainWidth,
         DomainHeight = DomainHeight,
     };
+
+    private (int Width, int Height) For(string kind) => kind switch
+    {
+        "rect" => (RectangleWidth, RectangleHeight),
+        "diamond" => (DiamondWidth, DiamondHeight),
+        "domain" => (DomainWidth, DomainHeight),
+        "actor" => (MainWindow.DefaultDrawingActorWidth, MainWindow.DefaultDrawingActorHeight),
+        "db" => (MainWindow.DefaultDrawingDbWidth, MainWindow.DefaultDrawingDbHeight),
+        _ => (EllipseWidth, EllipseHeight),
+    };
+
+    /// <summary>Returns the effective default size for the given variant: per-variant
+    /// <see cref="ThemeToolStyle.Width"/>/<see cref="ThemeToolStyle.Height"/> if non-zero, else
+    /// the global per-kind default. Either dimension can fall back independently.</summary>
+    public void GetEffective(string kind, ThemeToolStyle? variant, out double width, out double height)
+    {
+        var global = For(kind);
+        width = variant is { Width: > 0 } ? variant.Width : global.Width;
+        height = variant is { Height: > 0 } ? variant.Height : global.Height;
+    }
 }
 
 internal static class DrawingDefaultSizesStore
@@ -2012,14 +1981,15 @@ internal sealed class DrawItemDto
 /// "Edit drawing" context-menu action. Saving creates a new <c>-N</c> versioned file next to the original.</summary>
 internal sealed class DrawingEditContext
 {
-    public required TabDocument Doc { get; init; }
+    /// <summary>The tab or page with the drawing, or <c>null</c> for a drawing opened from a file.</summary>
+    public TabDocument? Doc { get; init; }
     /// <summary>The image filename the marker in <see cref="Doc"/> currently references. Set at
     /// edit-context creation from the marker the user clicked, then refreshed by the host after
     /// every successful save so subsequent saves in the same drawing-window session can still
     /// locate the marker line to replace.</summary>
     public required string OriginalFileName { get; set; }
     public required string BaseName { get; init; }
-    public required int LineNumber { get; init; }
+    public int LineNumber { get; init; }
     public int ScalePercent { get; init; } = 100;
     public string? PackageId { get; init; }
 }
@@ -2296,7 +2266,7 @@ internal sealed partial class DrawingWindow : Window
     /// matching the look of typical diagramming-tool "container" shapes.</summary>
     private const double DomainTitlePaddingTop = 6;
 
-    private readonly MainWindow _host;
+    private readonly IDrawingHost _host;
     private readonly DrawingEditContext? _editContext;
     private readonly DrawingInsertTarget? _insertTarget;
     /// <summary>Set whenever an undo snapshot is recorded (which we do for every user-driven
@@ -2334,7 +2304,7 @@ internal sealed partial class DrawingWindow : Window
     /// <param name="insertTarget">Where a new drawing goes; <c>null</c> means the end of the open tab.</param>
     /// <param name="choicesTabId">Tab whose drawing choices apply to a new drawing.</param>
     /// <param name="headless">The window is only used for rendering and must not store any preferences.</param>
-    public DrawingWindow(MainWindow host, string? preferredThemeName,
+    public DrawingWindow(IDrawingHost host, string? preferredThemeName,
         DrawingWorkspaceDto? initialWorkspace, DrawingEditContext? editContext,
         DrawingInsertTarget? insertTarget = null, string? choicesTabId = null, bool headless = false)
     {
@@ -2342,7 +2312,7 @@ internal sealed partial class DrawingWindow : Window
         _host = host;
         _editContext = editContext;
         _insertTarget = insertTarget;
-        _choicesTabId = editContext?.Doc.StableTabId ?? choicesTabId;
+        _choicesTabId = editContext?.Doc?.StableTabId ?? choicesTabId;
         _currentVersionImageName = editContext?.OriginalFileName;
         Title = editContext == null ? "Drawing" : $"Edit drawing — {editContext.BaseName}";
         Width = 1280;
@@ -2561,8 +2531,7 @@ internal sealed partial class DrawingWindow : Window
         Closed += (_, _) =>
         {
             if (headless) return;
-            _host.PersistLastDrawingThemeName(_activeTheme.Name);
-            DrawingThemeStore.Save(_themes);
+            _host.DrawingWindowClosed(_activeTheme.Name, _themes);
         };
     }
 
@@ -2820,7 +2789,7 @@ internal sealed partial class DrawingWindow : Window
     private void LoadDrawingVersion(string imageFileName)
     {
         if (_editContext == null) return;
-        var workspace = _host.TryLoadDrawingWorkspace(_editContext.Doc.Editor, imageFileName);
+        var workspace = _host.LoadDrawingVersion(_editContext, imageFileName);
         if (workspace == null)
             return;
         SnapshotForUndo();
@@ -3044,7 +3013,7 @@ internal sealed partial class DrawingWindow : Window
 
     private void ShowThemeSettings()
     {
-        var dlg = new ThemeSettingsWindow(_themes, _host.GetDrawingDefaultSizesSnapshot())
+        var dlg = new ThemeSettingsWindow(_themes, _host.DrawingSettings.DefaultSizes)
         {
             Owner = this,
         };
@@ -5133,7 +5102,7 @@ internal sealed partial class DrawingWindow : Window
         // Loose-only kinds (actor/db) don't participate in themes; skip the variant lookup so the
         // shape doesn't accidentally inherit a Width/Height from the rectangle fallback variant.
         var variant = item.Kind is "actor" or "db" ? null : _activeTheme.GetActiveVariant(item.Kind);
-        _host.GetEffectiveDefaultSize(item.Kind, variant,
+        _host.DrawingSettings.DefaultSizes.GetEffective(item.Kind, variant,
             out var stdW, out var stdH);
         var p1 = item.P1;
         var dx = item.P2.X - p1.X;
@@ -5162,7 +5131,7 @@ internal sealed partial class DrawingWindow : Window
         }
         if (others.Count == 0) return;
 
-        double threshold = _host.DrawingShapeSizeSnapThresholdPx;
+        double threshold = _host.DrawingSettings.ShapeSizeSnapThresholdPx;
         var bounds = GetAlignmentBounds(item);
 
         var dy = FindAxisAlignDelta(bounds, others, vertical: true, threshold);
@@ -5504,14 +5473,14 @@ internal sealed partial class DrawingWindow : Window
                 var variantForSnap = _drawingItem.Kind is "actor" or "db"
                     ? null
                     : _activeTheme.GetActiveVariant(_drawingItem.Kind);
-                _host.GetEffectiveDefaultSize(_drawingItem.Kind, variantForSnap,
+                _host.DrawingSettings.DefaultSizes.GetEffective(_drawingItem.Kind, variantForSnap,
                     out var stdW, out var stdH);
                 _drawingItem.P2 = DrawingShapeSizeSnap.SnapDragCorner(
                     _drawingItem.P1,
                     p,
                     stdW,
                     stdH,
-                    _host.DrawingShapeSizeSnapThresholdPx);
+                    _host.DrawingSettings.ShapeSizeSnapThresholdPx);
             }
             else if (_drawingItem.Kind == "arrow")
             {
@@ -7238,7 +7207,7 @@ internal sealed partial class DrawingWindow : Window
     /// diamond when wrapped to the initial 60px-ish inner width.</summary>
     private void ResizeDiamondForContent(DrawItem it, TextBox box, string text, Typeface typeface, double dpi)
     {
-        _host.GetEffectiveDefaultSize(it.Kind, _activeTheme.GetActiveVariant(it.Kind),
+        _host.DrawingSettings.DefaultSizes.GetEffective(it.Kind, _activeTheme.GetActiveVariant(it.Kind),
             out var defaultW, out var defaultH);
         if (defaultW < 1) defaultW = MainWindow.DefaultDrawingDiamondWidth;
         if (defaultH < 1) defaultH = MainWindow.DefaultDrawingDiamondHeight;
@@ -7505,7 +7474,7 @@ internal sealed partial class DrawingWindow : Window
         var workspaceJson = JsonSerializer.Serialize(BuildWorkspaceDto(),
             new JsonSerializerOptions { WriteIndented = true });
 
-        if (!_host.InsertDrawingIntoActiveEditor(pngBytes, workspaceJson, _editContext, _insertTarget))
+        if (!_host.SaveDrawing(pngBytes, workspaceJson, _editContext, _insertTarget))
             return false;
 
         _hasUnsavedChanges = false;
@@ -7879,7 +7848,7 @@ internal sealed partial class DrawingWindow : Window
     /// rendered bitmap. Used by the host's bulk grid toggle so it can re-export every drawing on
     /// a page without flashing a UI. Returns <c>false</c> on any failure; the caller should leave
     /// the existing PNG file alone in that case.</summary>
-    internal static bool TryRenderWorkspaceToPng(MainWindow host, string? themeName,
+    internal static bool TryRenderWorkspaceToPng(IDrawingHost host, string? themeName,
         DrawingWorkspaceDto workspace, out byte[] pngBytes)
     {
         pngBytes = Array.Empty<byte>();

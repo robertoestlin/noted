@@ -35,6 +35,8 @@ internal static class DrawingExporter
     public const int PrintDpi = 600;
     private const double TrimPadding = 4;
 
+    public static int PrintWidthPx(double pageWidthMm) => (int)Math.Round(pageWidthMm / 25.4 * PrintDpi);
+
     /// <summary>Framed drawings use the full frame width, so they all share one scale; unused height is
     /// trimmed. Other drawings are centered on the page width at the same scale and only shrunk when
     /// they are too large for the page.</summary>
@@ -326,7 +328,7 @@ internal sealed partial class DrawingWindow
 {
     /// <summary>Creates a window that is never shown and only used with <see cref="CaptureForExport"/>.
     /// The caller must close it.</summary>
-    internal static DrawingWindow CreateForExport(MainWindow host, string? themeName)
+    internal static DrawingWindow CreateForExport(IDrawingHost host, string? themeName)
         => new(host, themeName, null, null, headless: true) { ShowInTaskbar = false };
 
     /// <summary>Loads a saved drawing and copies everything it paints as vectors.</summary>

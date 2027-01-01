@@ -3,6 +3,7 @@
 ## 0.99.0 (alpha)
 
 - Export all drawings in a tab, ready for printed books and e-books.
+- Other programs can open a drawing for editing, and export drawings, with switches to Noted.exe. See README.
 - Book frame in drawings shows how much room there is on the page.
 - Create a drawing by right-clicking in the text. The drawing window opens maximized.
 - Double-click a drawing in the text to edit it.

@@ -23,6 +23,38 @@ You can install Noted in one of two ways:
    - Download the latest Windows `.exe` build provided with the project release.
    - Launch `Noted-<version>.exe` (e.g. `Noted-0.14.0.exe`).
 
+## Drawings from other programs
+
+Other programs can use the drawing window and the export without opening the rest of Noted. Nothing ends up in a tab, and it works while Noted is open.
+
+Edit a drawing. If the file doesn't exist, you start with an empty drawing:
+
+    Noted.exe --edit-drawing C:\models\model.json
+
+Export one or more drawings without showing a window:
+
+    Noted.exe --export-drawings a.json b.json --to C:\out\print --type svg --color gray --for print --to C:\out\ebook --type png --color color,gray
+
+| Switch | Meaning | Default |
+|---|---|---|
+| `--to <folder>` | Where to export. Can be repeated, and the switches after it apply to that folder | Beside each drawing |
+| `--type` | `svg`, `png` or `svg,png` | `png` |
+| `--color` | `color`, `gray` or `color,gray` | `color` |
+| `--for` | `print` (600 dpi, thin lines made thicker) or `ebook` (1,800 px wide) | `ebook` |
+| `--page 115x160` | Page size in mm. A new drawing then starts with the book frame on | The page size in Settings |
+
+- Images are named after the drawing: `model.svg`, and `model-gray.svg` in gray. Images with the same name are replaced.
+- With `--edit-drawing`, the export switches are optional. When any of them is used, the images are exported at every save.
+- `model.json` is always the latest version. Every save is also kept as `versions\model-1.json`, `model-2.json` and so on, which the time machine uses. If another program has changed `model.json`, that content is kept as a version too.
+- The program ends when the window is closed or the export is done, and writes JSON to standard output: `status`, `error` when the switches can't be used, and for each drawing its `file`, `version`, `exported`, `warnings` and `errors`.
+
+| Exit code | Status | Meaning |
+|---|---|---|
+| 0 | `done` | Saved or exported |
+| 1 | `error` | Something failed. Other drawings are still exported |
+| 2 | `closed` | The window was closed without saving |
+| 3 | `alreadyOpen` | The drawing is already open for editing |
+
 ## Development
 
 Noted is a vibe-coded small personal project, built to stay simple, useful, and easy to tweak.
