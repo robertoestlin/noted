@@ -73,4 +73,5 @@ Use `head -2` or more when the user mentions several. The date and time are in t
 # Commits
 
 - Write short commit messages, the way a person would: one plain line saying what changed.
+- When telling the user what was done, committed, merged or pushed, or what came in from `main`, show the short hash of each commit with its message, like `87c7645` Make Safe Paste three named areas that are never saved.
 - No "Co-Authored-By" line, and no other mention of Claude or AI in commit messages or branch names.
