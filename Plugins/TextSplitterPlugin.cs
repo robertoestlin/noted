@@ -108,7 +108,8 @@ public partial class MainWindow
 
         var splitInputHost = new Grid
         {
-            Width = 220
+            Width = 220,
+            HorizontalAlignment = HorizontalAlignment.Left
         };
         panel.Children.Add(splitInputHost);
 
@@ -146,6 +147,7 @@ public partial class MainWindow
         var txtPrefix = new TextBox
         {
             Width = 400,
+            HorizontalAlignment = HorizontalAlignment.Left,
             FontFamily = new FontFamily("Consolas, Courier New")
         };
         panel.Children.Add(txtPrefix);
@@ -159,6 +161,7 @@ public partial class MainWindow
         var txtSuffix = new TextBox
         {
             Width = 400,
+            HorizontalAlignment = HorizontalAlignment.Left,
             FontFamily = new FontFamily("Consolas, Courier New")
         };
         panel.Children.Add(txtSuffix);
@@ -172,6 +175,7 @@ public partial class MainWindow
         var txtRemove = new TextBox
         {
             Width = 400,
+            HorizontalAlignment = HorizontalAlignment.Left,
             FontFamily = new FontFamily("Consolas, Courier New")
         };
         panel.Children.Add(txtRemove);

@@ -398,7 +398,7 @@ public partial class MainWindow
         cmb.SelectionChanged += (_, _) => RefreshTagList();
         filterRow.Children.Add(cmb);
         root.Children.Add(filterRow);
-        root.Children.Add(list);
+        root.Children.Add(WithEmptyHint(list, "No tags yet. Write #tag at the end of a line to add one."));
         RefreshTagList();
         return root;
     }

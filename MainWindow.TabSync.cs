@@ -732,8 +732,7 @@ public partial class MainWindow
 
             _historyList = new ListBox { Margin = new Thickness(4) };
             _historyList.SelectionChanged += (_, _) => RefreshHistoryDetail();
-            Grid.SetColumn(_historyList, 0);
-            historyRoot.Children.Add(_historyList);
+            historyRoot.Children.Add(WithEmptyHint(_historyList, "Nothing has been synced yet. Turn on sync in Tools > Settings > Sync."));
 
             _historyDetail = new StackPanel { Margin = new Thickness(8) };
             var detailScroll = new ScrollViewer
@@ -754,8 +753,7 @@ public partial class MainWindow
 
             _conflictList = new ListBox { Margin = new Thickness(4) };
             _conflictList.SelectionChanged += (_, _) => RefreshConflictDetail();
-            Grid.SetColumn(_conflictList, 0);
-            conflictRoot.Children.Add(_conflictList);
+            conflictRoot.Children.Add(WithEmptyHint(_conflictList, "No conflicts. You get one when a tab has changed both in Noted and in its text file."));
 
             _conflictDetail = new DockPanel { Margin = new Thickness(8) };
             Grid.SetColumn(_conflictDetail, 1);
@@ -816,7 +814,7 @@ public partial class MainWindow
 
             _historyDetail.Children.Add(new TextBlock
             {
-                Text = $"{(entry.Direction == TabSyncDirection.Outstream ? "Outstream (Noted → folder)" : "Instream (folder → Noted)")} — {entry.TimestampUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss}",
+                Text = $"{(entry.Direction == TabSyncDirection.Outstream ? "From Noted to the folder" : "From the folder to Noted")} — {entry.TimestampUtc.ToLocalTime():yyyy-MM-dd HH:mm:ss}",
                 FontWeight = FontWeights.Bold,
                 Margin = new Thickness(0, 0, 0, 8)
             });
@@ -928,15 +926,7 @@ public partial class MainWindow
             _conflictDetail.Children.Clear();
             if (_conflictList.SelectedItem is not ListBoxItem sel
                 || sel.Tag is not ValueTuple<TabSyncHistoryEntry, TabSyncItem> tup)
-            {
-                _conflictDetail.Children.Add(new TextBlock
-                {
-                    Text = "(no conflict entries)",
-                    Foreground = ThemeBrushes.DimGray,
-                    Margin = new Thickness(8)
-                });
                 return;
-            }
 
             var (entry, item) = tup;
             var current = item.CurrentText ?? string.Empty;

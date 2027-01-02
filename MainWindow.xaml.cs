@@ -7611,7 +7611,7 @@ public partial class MainWindow : Window
 
         var root = new DockPanel { Margin = new Thickness(14) };
 
-        var content = new StackPanel { Orientation = Orientation.Horizontal };
+        var content = new DockPanel();
         var icon = new TextBlock
         {
             Text = "!",
@@ -7623,7 +7623,7 @@ public partial class MainWindow : Window
         };
         var message = new TextBlock
         {
-            Text = $"\"{tabName}\" has unsaved data.\nClosing it will remove the entire tab and all of its content.\n\nDelete this tab?",
+            Text = $"Delete the tab \"{tabName}\"?\n\nIt has changes that are not saved yet.\nYou can get it back with File > Reopen Closed Tab.",
             TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -7637,25 +7637,22 @@ public partial class MainWindow : Window
             Margin = new Thickness(0, 14, 0, 0)
         };
 
-        var btnDelete = new Button
-        {
-            Content = "Delete tab",
-            Width = 90,
-            IsDefault = true,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
         var btnKeep = new Button
         {
-            Content = "Keep tab",
-            Width = 90,
-            IsCancel = true
+            Content = "Keep tab open",
+            Width = 110,
+            IsDefault = true,
+            IsCancel = true,
+            Margin = new Thickness(0, 0, 8, 0)
         };
+        var btnDelete = new Button { Content = "Delete tab", Width = 110 };
 
-        btnDelete.Click += (_, _) => dlg.DialogResult = true;
         btnKeep.Click += (_, _) => dlg.DialogResult = false;
+        btnDelete.Click += (_, _) => dlg.DialogResult = true;
+        dlg.Loaded += (_, _) => btnKeep.Focus();
 
-        buttonPanel.Children.Add(btnDelete);
         buttonPanel.Children.Add(btnKeep);
+        buttonPanel.Children.Add(btnDelete);
 
         DockPanel.SetDock(buttonPanel, Dock.Bottom);
         root.Children.Add(buttonPanel);

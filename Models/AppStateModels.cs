@@ -779,6 +779,20 @@ public sealed class DocNode
     public List<DocNode> Children { get; set; } = new();
 }
 
+/// <summary>A deleted page or section, kept in <c>{BackupFolder}/doc-packages/deleted</c> so it can be restored.</summary>
+public sealed class DeletedDocItem
+{
+    public DateTime DeletedUtc { get; set; }
+    public string PackageId { get; set; } = string.Empty;
+    public string PackageName { get; set; } = string.Empty;
+
+    /// <summary>The section or page it was in. Null at the top level.</summary>
+    public string? ParentId { get; set; }
+    public string? ParentName { get; set; }
+
+    public DocNode Node { get; set; } = new();
+}
+
 
 // ---------------------------------------------------------------------------
 // Script packs (one file per pack, plain text format)

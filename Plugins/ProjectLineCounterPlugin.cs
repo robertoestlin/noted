@@ -1026,6 +1026,7 @@ public partial class MainWindow
                 Text = hint,
                 Foreground = ThemeBrushes.DimGray,
                 FontSize = 11,
+                TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 2, 0, 0)
             });
             DockPanel.SetDock(headerStack, Dock.Top);
@@ -1047,8 +1048,8 @@ public partial class MainWindow
         }
 
         var includePanel = BuildProjectOverridePanel(
-            "Included file types override",
-            "Optional extensions counted in addition to the project type's file types. Leave empty when you do not need project-only extras.",
+            "Also count",
+            "File types to count in this project, besides those of the project type.",
             "Use format .cs or cs",
             out var txtAddIncludeOverride,
             out var btnAddIncludeOverride,
@@ -1058,8 +1059,8 @@ public partial class MainWindow
         overridesGrid.Children.Add(includePanel);
 
         var excludePanel = BuildProjectOverridePanel(
-            "Excluded file types override",
-            "Optional extensions skipped in addition to global Ignore Files and this type's ignored file types. Leave empty when you do not need project-only extras.",
+            "Also ignore",
+            "File types to ignore in this project, besides those in Settings.",
             "Use format .dll or dll",
             out var txtAddExcludeOverride,
             out var btnAddExcludeOverride,

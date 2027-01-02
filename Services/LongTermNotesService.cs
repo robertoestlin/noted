@@ -15,8 +15,6 @@ public sealed class LongTermNotesService
     public const string IndexFileName = "_index.json";
     public const string NotebookFilePrefix = "notebook-";
     public const string NotebookFileSuffix = ".json";
-    public const string DeletedFolderName = "deleted";
-    private const int MaxDeletedItems = 200;
 
     static readonly JsonSerializerOptions WriteOptions = new()
     {
@@ -150,11 +148,7 @@ public sealed class LongTermNotesService
         foreach (var file in NotebookFiles(fromFolder))
             ReplacedFiles.CopyKeepingReplaced(file, Path.Combine(GetSubfolderPath(toFolder), Path.GetFileName(file)));
 
-        var deletedFolder = GetDeletedFolderPath(fromFolder);
-        if (!Directory.Exists(deletedFolder))
-            return;
-        foreach (var file in Directory.EnumerateFiles(deletedFolder, "*.json"))
-            ReplacedFiles.CopyKeepingReplaced(file, Path.Combine(GetDeletedFolderPath(toFolder), Path.GetFileName(file)));
+        DeletedItems.CopyToNewFolder(GetDeletedFolderPath(fromFolder), GetDeletedFolderPath(toFolder));
     }
 
     private static bool IsReadableJson(string path)
@@ -177,52 +171,16 @@ public sealed class LongTermNotesService
     }
 
     private string GetDeletedFolderPath(string backupFolder)
-        => Path.Combine(GetSubfolderPath(backupFolder), DeletedFolderName);
+        => Path.Combine(GetSubfolderPath(backupFolder), DeletedItems.FolderName);
 
     /// <summary>Saves a page or section that is about to be deleted. Throws when it can't be saved, and
     /// then it must not be deleted.</summary>
     public void SaveDeleted(string backupFolder, DeletedLtItem item)
-    {
-        var folder = GetDeletedFolderPath(backupFolder);
-        Directory.CreateDirectory(folder);
-        var name = $"{item.DeletedUtc:yyyyMMdd_HHmmss_fff}-{item.Id}.json";
-        SafeFile.WriteAllText(Path.Combine(folder, name), JsonSerializer.Serialize(item, WriteOptions));
-
-        try
-        {
-            foreach (var old in Directory.GetFiles(folder, "*.json")
-                         .OrderByDescending(path => path, StringComparer.Ordinal).Skip(MaxDeletedItems))
-                File.Delete(old);
-        }
-        catch
-        {
-            // Too many kept is harmless.
-        }
-    }
+        => DeletedItems.Save(GetDeletedFolderPath(backupFolder), item.DeletedUtc, item.Id, item);
 
     /// <summary>Deleted pages and sections that can be restored, newest first.</summary>
     public List<(string Path, DeletedLtItem Item)> LoadDeleted(string backupFolder)
-    {
-        var folder = GetDeletedFolderPath(backupFolder);
-        var result = new List<(string Path, DeletedLtItem Item)>();
-        if (!Directory.Exists(folder))
-            return result;
-
-        foreach (var file in Directory.GetFiles(folder, "*.json").OrderByDescending(path => path, StringComparer.Ordinal))
-        {
-            try
-            {
-                var item = JsonSerializer.Deserialize<DeletedLtItem>(File.ReadAllText(file));
-                if (item is { Page: not null } or { Section: not null })
-                    result.Add((file, item));
-            }
-            catch
-            {
-                // Leave the file; the others can still be restored.
-            }
-        }
-        return result;
-    }
+        => DeletedItems.Load<DeletedLtItem>(GetDeletedFolderPath(backupFolder), item => item.Page != null || item.Section != null);
 
     public void DeleteNotebook(string backupFolder, string notebookId)
     {

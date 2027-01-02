@@ -439,6 +439,10 @@ public partial class MainWindow
         ShowPluginAlarmMessage(dueNames);
     }
 
+    /// <summary>The time suggested for a new alarm. Not the current minute, since it would go off at once.</summary>
+    private static PluginAlarmTime NextFullHour()
+        => new() { Hour = DateTime.Now.AddHours(1).Hour, Minute = 0 };
+
     private void ShowAlarmsDialog()
     {
         var workingAlarms = NormalizePluginAlarms(_pluginAlarms);
@@ -593,7 +597,7 @@ public partial class MainWindow
         listPanel.Children.Add(listButtons);
 
         var alarmList = new ListBox();
-        listPanel.Children.Add(alarmList);
+        listPanel.Children.Add(WithEmptyHint(alarmList, "No alarms yet. Click + to add one."));
         Grid.SetColumn(listPanel, 0);
         body.Children.Add(listPanel);
 
@@ -882,12 +886,7 @@ public partial class MainWindow
 
         btnAddAlarm.Click += (_, _) =>
         {
-            var now = DateTime.Now;
-            workingAlarms.Add(new PluginAlarmSettings
-            {
-                Name = "New alarm",
-                Times = [new PluginAlarmTime { Hour = now.Hour, Minute = now.Minute }]
-            });
+            workingAlarms.Add(new PluginAlarmSettings { Name = "New alarm", Times = [NextFullHour()] });
             selectedIndex = workingAlarms.Count - 1;
             RefreshAlarmList();
             SetAlarmNameText(workingAlarms[selectedIndex].Name, focusNameBox: true, selectAll: true);
@@ -947,8 +946,7 @@ public partial class MainWindow
                 return;
             }
 
-            var now = DateTime.Now;
-            selectedAlarm.Times.Add(new PluginAlarmTime { Hour = now.Hour, Minute = now.Minute });
+            selectedAlarm.Times.Add(NextFullHour());
             selectedAlarm.Times = NormalizePluginAlarmTimes(selectedAlarm.Times);
             RefreshAlarmList();
             RebuildTimesEditor();
@@ -994,15 +992,9 @@ public partial class MainWindow
 
         dlg.Loaded += (_, _) =>
         {
-            if (workingAlarms.Count == 0)
-            {
-                btnAddAlarm.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                return;
-            }
-
-            selectedIndex = 0;
+            selectedIndex = workingAlarms.Count > 0 ? 0 : -1;
             RefreshAlarmList();
-            SetAlarmNameText(workingAlarms[0].Name);
+            SetAlarmNameText(workingAlarms.Count > 0 ? workingAlarms[0].Name : string.Empty);
             RebuildTimesEditor();
         };
         dlg.Closed += (_, _) =>

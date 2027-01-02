@@ -1318,7 +1318,8 @@ public partial class MainWindow
         var seekSlider = new Slider
         {
             Minimum = 0,
-            Maximum = 0,
+            // Not 0: with no length the handle would be drawn at the far end.
+            Maximum = 1,
             Value = 0,
             VerticalAlignment = VerticalAlignment.Center,
             IsEnabled = false
@@ -2942,7 +2943,7 @@ public partial class MainWindow
             currentIndex = -1;
             lengthMs = 0;
             positionMs = 0;
-            seekSlider.Maximum = 0;
+            seekSlider.Maximum = 1;
             seekSlider.Value = 0;
             currentLoadedPath = null;
             lblNowPlaying.Text = "Nothing playing";

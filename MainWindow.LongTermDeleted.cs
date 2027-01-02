@@ -40,22 +40,34 @@ public partial class MainWindow
         }
     }
 
-    private void AddRestoreDeletedLtItem(ContextMenu menu)
+    private void AddRestoreDeletedLtItem(ContextMenu menu) => AddRestoreDeletedItem(menu, ShowRestoreDeletedLtDialog);
+
+    private static void AddRestoreDeletedItem(ContextMenu menu, Action onClick)
     {
-        var restore = new MenuItem { Header = "Restore Deleted..." };
-        restore.Click += (_, _) => ShowRestoreDeletedLtDialog();
         menu.Items.Add(new Separator());
-        menu.Items.Add(restore);
+        AddMenuItem(menu, "Restore Deleted...", onClick);
     }
 
     private void ShowRestoreDeletedLtDialog()
     {
         var deleted = _longTermNotesService.LoadDeleted(_backupFolder);
+        var index = ChooseDeletedItem(deleted.Select(d => FormatDeletedItem(d.Item.DeletedUtc,
+            d.Item.Section != null ? "Section" : "Page", d.Item.Name, d.Item.NotebookName, d.Item.SectionName)).ToList());
+        if (index >= 0)
+            RestoreDeletedLtItem(deleted[index].Path, deleted[index].Item);
+    }
+
+    private static string FormatDeletedItem(DateTime deletedUtc, string kind, string name, string book, string? parent)
+        => $"{deletedUtc.ToLocalTime():yyyy-MM-dd HH:mm}   {kind} '{name}' from {(parent == null ? book : $"{book} › {parent}")}";
+
+    /// <summary>Lets the user choose what to restore. Returns -1 when nothing was chosen.</summary>
+    private int ChooseDeletedItem(IReadOnlyList<string> deleted)
+    {
         if (deleted.Count == 0)
         {
             MessageBox.Show(this, "There are no deleted pages or sections.", "Restore Deleted",
                 MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
+            return -1;
         }
 
         var dlg = new Window
@@ -82,15 +94,8 @@ public partial class MainWindow
         root.Children.Add(buttons);
 
         var list = new ListBox();
-        foreach (var (path, item) in deleted)
-        {
-            var place = item.SectionName == null ? item.NotebookName : $"{item.NotebookName} › {item.SectionName}";
-            list.Items.Add(new ListBoxItem
-            {
-                Content = $"{item.DeletedUtc.ToLocalTime():yyyy-MM-dd HH:mm}   {(item.Section != null ? "Section" : "Page")} '{item.Name}' from {place}",
-                Tag = (path, item)
-            });
-        }
+        foreach (var text in deleted)
+            list.Items.Add(new ListBoxItem { Content = text });
         list.SelectedIndex = 0;
         list.MouseDoubleClick += (_, _) =>
         {
@@ -102,8 +107,7 @@ public partial class MainWindow
         dlg.Content = root;
         dlg.Loaded += (_, _) => (list.SelectedItem as ListBoxItem)?.Focus();
 
-        if (dlg.ShowDialog() == true && list.SelectedItem is ListBoxItem { Tag: ValueTuple<string, DeletedLtItem> chosen })
-            RestoreDeletedLtItem(chosen.Item1, chosen.Item2);
+        return dlg.ShowDialog() == true ? list.SelectedIndex : -1;
     }
 
     private static void InsertAt<T>(List<T> list, int index, T item)

@@ -380,7 +380,22 @@ public sealed class DocumentationService
     /// <summary>Copies all packages to a new backup folder. A different version that is already there is kept
     /// in <c>replaced</c>, and packages that only exist there are left as they are.</summary>
     public void CopyToNewFolder(string fromFolder, string toFolder)
-        => CopyPackages(fromFolder, toFolder, keepReplaced: true);
+    {
+        CopyPackages(fromFolder, toFolder, keepReplaced: true);
+        DeletedItems.CopyToNewFolder(GetDeletedFolderPath(fromFolder), GetDeletedFolderPath(toFolder));
+    }
+
+    string GetDeletedFolderPath(string backupFolder)
+        => Path.Combine(GetSubfolderPath(backupFolder), DeletedItems.FolderName);
+
+    /// <summary>Saves a page or section that is about to be deleted. Its images stay in the package. Throws
+    /// when it can't be saved, and then it must not be deleted.</summary>
+    public void SaveDeleted(string backupFolder, DeletedDocItem item)
+        => DeletedItems.Save(GetDeletedFolderPath(backupFolder), item.DeletedUtc, item.Node.Id, item);
+
+    /// <summary>Deleted pages and sections that can be restored, newest first.</summary>
+    public List<(string Path, DeletedDocItem Item)> LoadDeleted(string backupFolder)
+        => DeletedItems.Load<DeletedDocItem>(GetDeletedFolderPath(backupFolder), item => !string.IsNullOrEmpty(item.Node?.Id));
 
     int CopyPackages(string fromFolder, string toFolder, bool keepReplaced)
     {

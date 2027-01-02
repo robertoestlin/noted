@@ -165,6 +165,16 @@
 
             <DockPanel Grid.Column="1">
                 <StatusBar DockPanel.Dock="Bottom" Background="{services:ThemeBrush #F0F0F0}">
+                    <StatusBar.ToolTip>
+                        <Grid Margin="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="44"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock FontWeight="SemiBold">Ln<LineBreak/>Col<LineBreak/>B<LineBreak/>S<LineBreak/>U<LineBreak/>C</TextBlock>
+                            <TextBlock Grid.Column="1">The line the cursor is on<LineBreak/>The column, and how much text is selected<LineBreak/>Number of bullets in the tab<LineBreak/>Everything is saved<LineBreak/>There are unsaved changes<LineBreak/>Everything is saved, and copied to the cloud folder</TextBlock>
+                        </Grid>
+                    </StatusBar.ToolTip>
                     <StatusBarItem>
                         <TextBlock x:Name="StatusLine" Text="Ln 1" MinWidth="50"/>
                     </StatusBarItem>

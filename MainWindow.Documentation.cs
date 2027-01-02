@@ -295,6 +295,7 @@ public partial class MainWindow
         var addSection = new MenuItem { Header = "Add Section..." };
         addSection.Click += (_, _) => PromptAddDocNode(parent: null, kind: DocNodeKind.Section);
         menu.Items.Add(addSection);
+        AddRestoreDeletedItem(menu, ShowRestoreDeletedDocDialog);
         return menu;
     }
 
@@ -323,6 +324,7 @@ public partial class MainWindow
         }
         AddMenuItem(menu, "Rename...", () => PromptRenameDocNode(node));
         AddMenuItem(menu, "Delete", () => DeleteDocNode(node));
+        AddRestoreDeletedItem(menu, ShowRestoreDeletedDocDialog);
         return menu;
     }
 
@@ -657,9 +659,12 @@ public partial class MainWindow
     private void DeleteDocNode(DocNode node)
     {
         if (_docCurrentPackage == null) return;
-        if (MessageBox.Show($"Delete '{node.Name}' and all of its children?",
-                "Delete", MessageBoxButton.YesNo, MessageBoxImage.Question)
+        var kind = DocNodeKindName(node.Kind).ToLowerInvariant();
+        var contents = node.Children.Count > 0 ? " and everything in it" : string.Empty;
+        if (MessageBox.Show($"Delete {kind} '{node.Name}'{contents}?\n\n{RestoreDeletedHint}",
+                $"Delete {kind}", MessageBoxButton.YesNo, MessageBoxImage.Question)
             != MessageBoxResult.Yes) return;
+        if (!TryKeepDeletedDocNode(_docCurrentPackage, node)) return;
 
         if (!_docCurrentPackage.Nodes.Remove(node))
             RemoveDocNodeFromTree(_docCurrentPackage.Nodes, node);

@@ -600,7 +600,7 @@ public partial class MainWindow
             Margin = new Thickness(0, 6, 0, 4)
         };
         var verifyGrid = new Grid { Margin = new Thickness(0, 0, 0, 6) };
-        verifyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(170) });
+        verifyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         verifyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         verifyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         verifyGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

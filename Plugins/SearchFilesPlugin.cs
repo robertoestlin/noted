@@ -449,7 +449,7 @@ public partial class MainWindow
         root.Children.Add(topHeader);
 
         var searchPanel = new Grid { Margin = new Thickness(0, 0, 0, 10) };
-        searchPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
+        searchPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         searchPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         searchPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         searchPanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -474,8 +474,8 @@ public partial class MainWindow
         }
 
         AddLabel("Folder", 0);
-        AddLabel("Search string", 1);
-        AddLabel("Search for pattern in matching files", 2);
+        AddLabel("File name contains", 1);
+        AddLabel("Text in the file (optional)", 2);
 
         var txtFolder = new TextBox { Margin = new Thickness(0, 0, 8, 8) };
         Grid.SetRow(txtFolder, 0);
@@ -501,7 +501,7 @@ public partial class MainWindow
         var txtSearchInFiles = new TextBox
         {
             Margin = new Thickness(0, 0, 0, 8),
-            ToolTip = "Optional content pattern. Example: class"
+            ToolTip = "Only shows lines with this text. Leave it empty to find files by name only."
         };
         Grid.SetRow(txtSearchInFiles, 2);
         Grid.SetColumn(txtSearchInFiles, 1);
@@ -761,7 +761,7 @@ public partial class MainWindow
 
             if (searchText.Length == 0)
             {
-                SetStatus("Enter a search string.", ThemeBrushes.IndianRed);
+                SetStatus("Write a part of the file name first.", ThemeBrushes.IndianRed);
                 txtSearch.Focus();
                 return;
             }
@@ -857,7 +857,7 @@ public partial class MainWindow
             }
 
             txtSearch.Focus();
-            SetStatus("Search string matches files. Optional pattern searches inside those matching files.");
+            SetStatus("Finds files by name, and lines with the text if you write one.");
         };
 
         dlg.ShowDialog();
