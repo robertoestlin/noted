@@ -443,7 +443,7 @@ public partial class MainWindow
         var area = GetCurrentTaskArea();
         if (area == null || area.Groups.Count == 0)
         {
-            TodoGroupsContainer.Children.Add(BuildEmptyHint("No groups in this area. Configure them in Tools → Settings → Task Panel."));
+            TodoGroupsContainer.Children.Add(BuildEmptyHint("No groups in this area. Add them in Tools > Settings > Task Panel."));
         }
         else
         {

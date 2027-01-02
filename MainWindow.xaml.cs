@@ -8123,7 +8123,7 @@ public partial class MainWindow : Window
         void Apply()
         {
             _settingsPlainTabsFolderSyncLabel.Text =
-                $"Last plain text folder sync: {FormatCloudCopyTimestamp(_lastPlainTabsFolderSyncDisplayUtc)}";
+                $"Last sync: {FormatCloudCopyTimestamp(_lastPlainTabsFolderSyncDisplayUtc)}";
         }
 
         if (Dispatcher.CheckAccess())

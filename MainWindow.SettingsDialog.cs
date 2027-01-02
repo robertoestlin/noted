@@ -17,6 +17,18 @@ public partial class MainWindow
     /// <summary>Minutes from 1–10 (1-minute steps) where 3600 seconds is evenly divisible by (minutes × 60).</summary>
     private static readonly int[] UptimeHeartbeatIntervalMinutes = [1, 2, 3, 4, 5, 6, 10];
 
+    /// <summary>Shortcuts that are always the same, and can't be used for anything else.</summary>
+    private static readonly (string Keys, string Action)[] FixedShortcuts =
+    [
+        (DefaultShortcutReopenClosedTab, "Reopens the last closed tab"),
+        (DefaultShortcutSwitchToPreviousTab, "Switches to the previous tab"),
+        (DefaultShortcutToggleTodoPanel, "Shows or hides the task panel"),
+        ("F5", "Inserts the date and time"),
+        ("Ctrl+O", "Opens Message Overlay"),
+        ("Alt+W", "Shows or hides the clock"),
+        (DefaultShortcutFakeSave, "Does not save your work")
+    ];
+
     private static int SnapUptimeHeartbeatToIntervalMinute(int uptimeHeartbeatSeconds)
     {
         foreach (var m in UptimeHeartbeatIntervalMinutes)
@@ -108,6 +120,9 @@ public partial class MainWindow
         bool originalShowLineAssignments = _showLineAssignments;
         bool originalShowBulletHoverTooltips = _showBulletHoverTooltips;
         bool originalShowInlineImages = _showInlineImages;
+        bool originalShowSmileys = _showSmileys;
+        bool originalRenderStyledTags = _renderStyledTags;
+        bool originalRenderSpreadsheet = _renderSpreadsheet;
         var originalExternalBrowserForLinks = _externalBrowserForLinks;
         var originalFancyBulletStyle = _fancyBulletStyle;
         bool originalFredagspartySessionEnabled = _isFredagspartySessionEnabled;
@@ -129,8 +144,65 @@ public partial class MainWindow
         var tabControl = new TabControl { Margin = new Thickness(0, 0, 0, 12) };
         DockPanel.SetDock(tabControl, Dock.Top);
 
+        var generalPanel = new StackPanel { Margin = new Thickness(12) };
+        generalPanel.Children.Add(new TextBlock { Text = "Auto-save interval (seconds):" });
+        var txtAutoSave = new TextBox
+        {
+            Text = ((int)_autoSaveTimer.Interval.TotalSeconds).ToString(),
+            Width = 100,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 4, 0, 12)
+        };
+        generalPanel.Children.Add(txtAutoSave);
+        generalPanel.Children.Add(new TextBlock { Text = "Lines in a new tab:" });
+        var txtLines = new TextBox
+        {
+            Text = _initialLines.ToString(),
+            Width = 100,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 4, 0, 0)
+        };
+        generalPanel.Children.Add(txtLines);
+        generalPanel.Children.Add(new TextBlock
+        {
+            Text = "Open web links in:",
+            Margin = new Thickness(0, 12, 0, 4)
+        });
+        var cmbExternalBrowser = new ComboBox
+        {
+            Width = 280,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 0, 0, 6)
+        };
+        foreach (var (label, choice) in new (string Label, ExternalBrowserChoice Choice)[]
+        {
+            ("System default", ExternalBrowserChoice.Default),
+            ("Chrome", ExternalBrowserChoice.Chrome),
+            ("Edge", ExternalBrowserChoice.Edge),
+            ("Firefox", ExternalBrowserChoice.Firefox)
+        })
+            cmbExternalBrowser.Items.Add(new ComboBoxItem { Content = label, Tag = choice });
+        cmbExternalBrowser.SelectedIndex = 0;
+        for (int i = 0; i < cmbExternalBrowser.Items.Count; i++)
+        {
+            if (cmbExternalBrowser.Items[i] is ComboBoxItem item && item.Tag is ExternalBrowserChoice c && c == _externalBrowserForLinks)
+            {
+                cmbExternalBrowser.SelectedIndex = i;
+                break;
+            }
+        }
+
+        generalPanel.Children.Add(cmbExternalBrowser);
+        generalPanel.Children.Add(new TextBlock
+        {
+            Text = "Used for links in notes (Ctrl+click), the Useful menu and plugins.",
+            Foreground = ThemeBrushes.DimGray,
+            Margin = new Thickness(0, 0, 0, 10),
+            TextWrapping = TextWrapping.Wrap
+        });
+
         var backupPanel = new StackPanel { Margin = new Thickness(12) };
-        backupPanel.Children.Add(new TextBlock { Text = "Backup folder:" });
+        backupPanel.Children.Add(new TextBlock { Text = "Backup folder (your notes are saved here):" });
         var backupRow = new Grid { Margin = new Thickness(0, 4, 0, 10) };
         backupRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         backupRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -171,7 +243,7 @@ public partial class MainWindow
         RefreshImageFolderPreview();
         txtBackup.TextChanged += (_, _) => RefreshImageFolderPreview();
 
-        backupPanel.Children.Add(new TextBlock { Text = "Cloud storage folder:" });
+        backupPanel.Children.Add(new TextBlock { Text = "Cloud storage folder (an extra copy of your notes):" });
         var cloudRow = new Grid { Margin = new Thickness(0, 4, 0, 10) };
         cloudRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         cloudRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -187,13 +259,13 @@ public partial class MainWindow
         // because the Backup tab's "Save now" button references them when triggering a manual cloud save.
         var chkPlainTabsOut = new CheckBox
         {
-            Content = "Sync each tab as a plain text file",
+            Content = "Save each tab as a text file",
             IsChecked = _cloudSyncTabsPlainTextEnabled,
             Margin = new Thickness(0, 2, 0, 4)
         };
         var chkPlainTabsAlsoCloudSave = new CheckBox
         {
-            Content = "Also sync plain text files during cloud save",
+            Content = "Also save the text files at every cloud save",
             IsChecked = _cloudSyncTabsPlainTextAlsoDuringCloudSave,
             Margin = new Thickness(0, 0, 0, 4)
         };
@@ -266,7 +338,7 @@ public partial class MainWindow
             if (alsoPlainOnCloudSave && (!plainOutEnabled || string.IsNullOrWhiteSpace(plainFolder)))
             {
                 MessageBox.Show(
-                    "Enable \"Sync each tab as a plain text file\", set a sync-to folder, and keep \"Also sync plain text files during cloud save\" checked — or turn off plain text during cloud save.",
+                    "Choose a folder for the text files under Sync first, or turn off \"Also save the text files at every cloud save\".",
                     "Cloud save",
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
@@ -331,19 +403,12 @@ public partial class MainWindow
         expanderAdditionalBackup.Content = additionalBackupPanel;
         backupPanel.Children.Add(expanderAdditionalBackup);
 
-        backupPanel.Children.Add(new TextBlock { Text = "Auto-save interval (seconds):" });
-        var txtAutoSave = new TextBox { Text = ((int)_autoSaveTimer.Interval.TotalSeconds).ToString(), Margin = new Thickness(0, 4, 0, 10) };
-        backupPanel.Children.Add(txtAutoSave);
-        backupPanel.Children.Add(new TextBlock { Text = "Initial lines per new tab:" });
-        var txtLines = new TextBox { Text = _initialLines.ToString(), Margin = new Thickness(0, 4, 0, 0) };
-        backupPanel.Children.Add(txtLines);
-        tabControl.Items.Add(new TabItem { Header = "Backup", Content = new ScrollViewer { Content = backupPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
 
         // ---- Sync tab ---------------------------------------------------------------
         var syncPanel = new StackPanel { Margin = new Thickness(12) };
         syncPanel.Children.Add(new TextBlock
         {
-            Text = "Keep your tabs in sync with a folder you pick—Dropbox, OneDrive, a network drive, or any path that your system syncs. Noted writes each tab as a .txt file and can bring changes from that folder back into the app when you enable pull below.",
+            Text = "Save a plain text copy of each tab in a folder, for example in OneDrive or Dropbox. Noted can also read back changes made to the files.",
             TextWrapping = TextWrapping.Wrap,
             Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 12)
@@ -351,7 +416,7 @@ public partial class MainWindow
 
         syncPanel.Children.Add(chkPlainTabsOut);
         syncPanel.Children.Add(chkPlainTabsAlsoCloudSave);
-        syncPanel.Children.Add(new TextBlock { Text = "Sync to plain text tabs folder:" });
+        syncPanel.Children.Add(new TextBlock { Text = "Save to folder:" });
         var plainTabsToRow = new Grid { Margin = new Thickness(0, 4, 0, 6) };
         plainTabsToRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         plainTabsToRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -363,13 +428,13 @@ public partial class MainWindow
 
         var chkInstream = new CheckBox
         {
-            Content = "Sync from plain text tabs folder (pull external edits back into Noted)",
+            Content = "Read changes in text files back into Noted",
             IsChecked = _cloudSyncTabsPlainTextInstreamEnabled,
             Margin = new Thickness(0, 4, 0, 4)
         };
         syncPanel.Children.Add(chkInstream);
 
-        syncPanel.Children.Add(new TextBlock { Text = "Sync from plain text tabs folder:" });
+        syncPanel.Children.Add(new TextBlock { Text = "Read from folder:" });
         var plainTabsFromRow = new Grid { Margin = new Thickness(0, 4, 0, 6) };
         plainTabsFromRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         plainTabsFromRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -381,7 +446,7 @@ public partial class MainWindow
 
         syncPanel.Children.Add(new TextBlock
         {
-            Text = "Plain text tabs sync interval (when due: pull from folder first, then push — only for directions that are enabled above):",
+            Text = "Sync every:",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 8, 0, 0)
         });
@@ -414,7 +479,7 @@ public partial class MainWindow
 
         var txtLastPlainTabsFolderSync = new TextBlock
         {
-            Text = $"Last plain text folder sync: {FormatCloudCopyTimestamp(_lastPlainTabsFolderSyncDisplayUtc)}",
+            Text = $"Last sync: {FormatCloudCopyTimestamp(_lastPlainTabsFolderSyncDisplayUtc)}",
             Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 6)
         };
@@ -470,7 +535,7 @@ public partial class MainWindow
             if (!pushOn && !pullOn)
             {
                 MessageBox.Show(
-                    "Enable at least one direction and set its folder: sync to (push), sync from (pull), or both.",
+                    "Choose a folder to save to or read from first.",
                     "Tab Sync", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -488,7 +553,7 @@ public partial class MainWindow
                 _cloudSyncTabsPlainTextInFolder = fromFolder;
                 RunPlainTextTabFolderSyncPass(advanceSchedulerThrottle: false);
                 txtLastPlainTabsFolderSync.Text =
-                    $"Last plain text folder sync: {FormatCloudCopyTimestamp(_lastPlainTabsFolderSyncDisplayUtc)}";
+                    $"Last sync: {FormatCloudCopyTimestamp(_lastPlainTabsFolderSyncDisplayUtc)}";
             }
             finally
             {
@@ -500,35 +565,30 @@ public partial class MainWindow
             }
         };
 
-        tabControl.Items.Add(new TabItem
-        {
-            Header = "Sync",
-            Content = new ScrollViewer { Content = syncPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
-        });
 
         var heartbeatPanel = new StackPanel { Margin = new Thickness(12) };
         heartbeatPanel.Children.Add(new TextBlock
         {
-            Text = "Heartbeat writes periodic uptime markers to the backup folder (uptime-heartbeat-YYYY-MM.log). You can write from Noted, from the standalone Heartbeat app, or both.",
+            Text = "The heartbeat log shows when the computer was on. It is saved in the backup folder, one file per month. Noted can write it, and so can the separate Heartbeat app.",
             TextWrapping = TextWrapping.Wrap,
             Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 12)
         });
         var chkWriteUptimeHeartbeatInNoted = new CheckBox
         {
-            Content = "Write uptime heartbeat from Noted",
+            Content = "Write the heartbeat log from Noted",
             IsChecked = _writeUptimeHeartbeatInNoted,
             Margin = new Thickness(0, 0, 0, 10)
         };
         var chkUseStandaloneHeartbeatApp = new CheckBox
         {
-            Content = "Using standalone Heartbeat application",
+            Content = "I use the separate Heartbeat app",
             IsChecked = _useStandaloneHeartbeatApp,
             Margin = new Thickness(0, 0, 0, 12)
         };
         heartbeatPanel.Children.Add(chkWriteUptimeHeartbeatInNoted);
         heartbeatPanel.Children.Add(chkUseStandaloneHeartbeatApp);
-        heartbeatPanel.Children.Add(new TextBlock { Text = "Uptime heartbeat interval:" });
+        heartbeatPanel.Children.Add(new TextBlock { Text = "Write every:" });
         var cmbUptimeHeartbeatMinutes = new ComboBox { Margin = new Thickness(0, 4, 0, 8) };
         foreach (var m in UptimeHeartbeatIntervalMinutes)
         {
@@ -550,11 +610,6 @@ public partial class MainWindow
         }
 
         heartbeatPanel.Children.Add(cmbUptimeHeartbeatMinutes);
-        tabControl.Items.Add(new TabItem
-        {
-            Header = "Heartbeat",
-            Content = new ScrollViewer { Content = heartbeatPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
-        });
 
         var fontPanel = new StackPanel { Margin = new Thickness(12) };
         fontPanel.Children.Add(new TextBlock { Text = "Font family:" });
@@ -595,11 +650,6 @@ public partial class MainWindow
         }
         cmbFontWeight.SelectedIndex = selectedIdx;
         fontPanel.Children.Add(cmbFontWeight);
-        tabControl.Items.Add(new TabItem
-        {
-            Header = "Fonts",
-            Content = new ScrollViewer { Content = fontPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
-        });
 
         var colorsPanel = new Grid { Margin = new Thickness(12) };
         colorsPanel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
@@ -740,48 +790,43 @@ public partial class MainWindow
             Margin = new Thickness(12, 0, 12, 12),
             TextWrapping = TextWrapping.Wrap
         });
-        tabControl.Items.Add(new TabItem
-        {
-            Header = "Colors",
-            Content = new ScrollViewer { Content = colorsContent, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
-        });
 
         var shortkeysPanel = new StackPanel { Margin = new Thickness(12) };
         shortkeysPanel.Children.Add(new TextBlock
         {
-            Text = "Set shortcuts (format examples: Ctrl+N, Ctrl+Shift+N, F2):",
+            Text = "Write shortcuts like Ctrl+N, Ctrl+Shift+N or F2.",
             FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 0, 0, 10)
         });
-        shortkeysPanel.Children.Add(new TextBlock { Text = "New tab (primary):" });
+        shortkeysPanel.Children.Add(new TextBlock { Text = "New tab:" });
         var txtShortcutNewPrimary = new TextBox { Text = _shortcutNewPrimary, Margin = new Thickness(0, 4, 0, 8) };
         shortkeysPanel.Children.Add(txtShortcutNewPrimary);
 
-        shortkeysPanel.Children.Add(new TextBlock { Text = "New tab (secondary, optional):" });
+        shortkeysPanel.Children.Add(new TextBlock { Text = "New tab, second shortcut (can be empty):" });
         var txtShortcutNewSecondary = new TextBox { Text = _shortcutNewSecondary, Margin = new Thickness(0, 4, 0, 8) };
         shortkeysPanel.Children.Add(txtShortcutNewSecondary);
 
-        shortkeysPanel.Children.Add(new TextBlock { Text = "Close current tab:" });
+        shortkeysPanel.Children.Add(new TextBlock { Text = "Close tab:" });
         var txtShortcutClose = new TextBox { Text = _shortcutCloseTab, Margin = new Thickness(0, 4, 0, 8) };
         shortkeysPanel.Children.Add(txtShortcutClose);
 
-        shortkeysPanel.Children.Add(new TextBlock { Text = "Rename current tab:" });
+        shortkeysPanel.Children.Add(new TextBlock { Text = "Rename tab:" });
         var txtShortcutRename = new TextBox { Text = _shortcutRenameTab, Margin = new Thickness(0, 4, 0, 8) };
         shortkeysPanel.Children.Add(txtShortcutRename);
 
-        shortkeysPanel.Children.Add(new TextBlock { Text = "Add 10 blank lines at end:" });
+        shortkeysPanel.Children.Add(new TextBlock { Text = "Add 10 blank lines at the end:" });
         var txtShortcutAddBlankLines = new TextBox { Text = _shortcutAddBlankLines, Margin = new Thickness(0, 4, 0, 8) };
         shortkeysPanel.Children.Add(txtShortcutAddBlankLines);
 
-        shortkeysPanel.Children.Add(new TextBlock { Text = "Remove trailing empty lines (keep one final line):" });
+        shortkeysPanel.Children.Add(new TextBlock { Text = "Trim trailing empty lines:" });
         var txtShortcutTrimTrailingEmptyLines = new TextBox { Text = _shortcutTrimTrailingEmptyLines, Margin = new Thickness(0, 4, 0, 8) };
         shortkeysPanel.Children.Add(txtShortcutTrimTrailingEmptyLines);
 
-        shortkeysPanel.Children.Add(new TextBlock { Text = "Toggle highlight on current/selected lines:" });
+        shortkeysPanel.Children.Add(new TextBlock { Text = "Highlight line:" });
         var txtShortcutToggleHighlight = new TextBox { Text = _shortcutToggleHighlight, Margin = new Thickness(0, 4, 0, 8) };
         shortkeysPanel.Children.Add(txtShortcutToggleHighlight);
 
-        shortkeysPanel.Children.Add(new TextBlock { Text = "Toggle critical highlight on current/selected lines:" });
+        shortkeysPanel.Children.Add(new TextBlock { Text = "Highlight line as critical:" });
         var txtShortcutToggleCriticalHighlight = new TextBox { Text = _shortcutToggleCriticalHighlight, Margin = new Thickness(0, 4, 0, 8) };
         shortkeysPanel.Children.Add(txtShortcutToggleCriticalHighlight);
 
@@ -793,74 +838,28 @@ public partial class MainWindow
         var txtShortcutGoToTab = new TextBox { Text = _shortcutGoToTab, Margin = new Thickness(0, 4, 0, 8) };
         shortkeysPanel.Children.Add(txtShortcutGoToTab);
 
-        shortkeysPanel.Children.Add(new TextBlock { Text = "MIDI Player (toggle / dock):" });
+        shortkeysPanel.Children.Add(new TextBlock { Text = "MIDI Player:" });
         var txtShortcutMidiPlayer = new TextBox { Text = _shortcutMidiPlayer, Margin = new Thickness(0, 4, 0, 8) };
         shortkeysPanel.Children.Add(txtShortcutMidiPlayer);
 
         shortkeysPanel.Children.Add(new TextBlock
         {
-            Text = "Ctrl+Shift+T reopens the most recently closed tab.",
-            Foreground = ThemeBrushes.DimGray,
-            Margin = new Thickness(0, 0, 0, 4)
+            Text = "These can't be changed:",
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 6, 0, 6)
         });
-        shortkeysPanel.Children.Add(new TextBlock
+        foreach (var (keys, action) in FixedShortcuts)
         {
-            Text = "Ctrl+S does not save your work.",
-            Foreground = ThemeBrushes.DimGray,
-            Margin = new Thickness(0, 0, 0, 4)
-        });
-        shortkeysPanel.Children.Add(new TextBlock
-        {
-            Text = "Ctrl+MouseWheel zooms the editor for this session (saved font size is unchanged).",
-            Foreground = ThemeBrushes.DimGray
-        });
-        tabControl.Items.Add(new TabItem
-        {
-            Header = "Shortcuts",
-            Content = new ScrollViewer { Content = shortkeysPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
-        });
-
-        var viewPanel = new StackPanel { Margin = new Thickness(12) };
-        viewPanel.Children.Add(new TextBlock
-        {
-            Text = "Open http(s) links in:",
-            Margin = new Thickness(0, 0, 0, 4)
-        });
-        var cmbExternalBrowser = new ComboBox
-        {
-            Width = 280,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 0, 0, 6)
-        };
-        foreach (var (label, choice) in new (string Label, ExternalBrowserChoice Choice)[]
-        {
-            ("System default", ExternalBrowserChoice.Default),
-            ("Chrome", ExternalBrowserChoice.Chrome),
-            ("Edge", ExternalBrowserChoice.Edge),
-            ("Firefox", ExternalBrowserChoice.Firefox)
-        })
-            cmbExternalBrowser.Items.Add(new ComboBoxItem { Content = label, Tag = choice });
-        cmbExternalBrowser.SelectedIndex = 0;
-        for (int i = 0; i < cmbExternalBrowser.Items.Count; i++)
-        {
-            if (cmbExternalBrowser.Items[i] is ComboBoxItem item && item.Tag is ExternalBrowserChoice c && c == _externalBrowserForLinks)
-            {
-                cmbExternalBrowser.SelectedIndex = i;
-                break;
-            }
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+            row.Children.Add(new TextBlock { Text = keys, Width = 130 });
+            row.Children.Add(new TextBlock { Text = action, Foreground = ThemeBrushes.DimGray });
+            shortkeysPanel.Children.Add(row);
         }
 
-        viewPanel.Children.Add(cmbExternalBrowser);
-        viewPanel.Children.Add(new TextBlock
-        {
-            Text = "Applies to the Useful menu, hyperlinks in notes (Ctrl+click), and plugins that open web links.",
-            Foreground = ThemeBrushes.DimGray,
-            Margin = new Thickness(0, 0, 0, 10),
-            TextWrapping = TextWrapping.Wrap
-        });
+        var viewPanel = new StackPanel { Margin = new Thickness(12) };
         var chkStyledBullets = new CheckBox
         {
-            Content = "Replace '- ' and '* ' prefixes with rendered bullet symbols",
+            Content = "Show bullet symbols instead of - and *",
             IsChecked = _fancyBulletsEnabled,
             Margin = new Thickness(0, 0, 0, 10)
         };
@@ -891,39 +890,57 @@ public partial class MainWindow
         visualWrapColumnRow.Children.Add(txtVisualWrapColumn);
         var chkShowHorizontalRuler = new CheckBox
         {
-            Content = "Render '---' lines as horizontal dividers",
+            Content = "Show horizontal dividers (lines with ---)",
             IsChecked = _showHorizontalRuler,
             Margin = new Thickness(0, 0, 0, 10)
         };
         var chkShowInlineImages = new CheckBox
         {
-            Content = "Render inline image markers (^<file.png>) as images",
+            Content = "Show inline images",
             IsChecked = _showInlineImages,
             Margin = new Thickness(0, 0, 0, 10)
         };
         var chkShowLineAssignments = new CheckBox
         {
-            Content = "Show line assignment badges (Tools → Users)",
+            Content = "Show line assignments (Tools > Users)",
             IsChecked = _showLineAssignments,
             Margin = new Thickness(0, 0, 0, 10)
         };
-        viewPanel.Children.Add(chkStyledBullets);
+        var chkShowSmileys = new CheckBox
+        {
+            Content = "Show smileys",
+            IsChecked = _showSmileys,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        var chkRenderStyledTags = new CheckBox
+        {
+            Content = "Show styled tags (Tools > Tags)",
+            IsChecked = _renderStyledTags,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        var chkRenderSpreadsheet = new CheckBox
+        {
+            Content = "Show spreadsheets",
+            IsChecked = _renderSpreadsheet,
+            Margin = new Thickness(0, 0, 0, 10)
+        };
+        void AddViewHeader(string text) => viewPanel.Children.Add(new TextBlock
+        {
+            Text = text,
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 8, 0, 8)
+        });
         viewPanel.Children.Add(chkWrapLongLinesVisually);
         viewPanel.Children.Add(visualWrapColumnRow);
-        viewPanel.Children.Add(chkShowHorizontalRuler);
+        viewPanel.Children.Add(chkShowSmileys);
+        viewPanel.Children.Add(chkRenderStyledTags);
         viewPanel.Children.Add(chkShowLineAssignments);
+        viewPanel.Children.Add(chkShowHorizontalRuler);
         viewPanel.Children.Add(chkShowInlineImages);
-        viewPanel.Children.Add(new TextBlock
-        {
-            Text = "Visual wrapping only changes display. File content and line numbers stay unchanged.",
-            Foreground = ThemeBrushes.DimGray,
-            Margin = new Thickness(0, 0, 0, 10)
-        });
-        viewPanel.Children.Add(new TextBlock
-        {
-            Text = "Rendered bullet style:",
-            Margin = new Thickness(0, 0, 0, 4)
-        });
+        viewPanel.Children.Add(chkRenderSpreadsheet);
+        AddViewHeader("Bullets");
+        viewPanel.Children.Add(chkStyledBullets);
+        viewPanel.Children.Add(new TextBlock { Text = "Bullet symbol:", Margin = new Thickness(0, 0, 0, 4) });
         var cmbBulletStyle = new ComboBox
         {
             Width = 220,
@@ -966,9 +983,30 @@ public partial class MainWindow
         viewPanel.Children.Add(bulletPreviewBorder);
         viewPanel.Children.Add(new TextBlock
         {
-            Text = "Bullet style is only used when bullet symbol rendering is enabled.",
-            Foreground = ThemeBrushes.DimGray
+            Text = "Save bullets as:",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 6, 0, 4)
         });
+        var cmbSaveBulletsAs = new ComboBox
+        {
+            Width = 120,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 0, 0, 0)
+        };
+        cmbSaveBulletsAs.Items.Add(new ComboBoxItem { Content = "-", Tag = '-' });
+        cmbSaveBulletsAs.Items.Add(new ComboBoxItem { Content = "*", Tag = '*' });
+        cmbSaveBulletsAs.SelectedItem = _saveBulletsAsMarker == '*'
+            ? cmbSaveBulletsAs.Items[1]
+            : cmbSaveBulletsAs.Items[0];
+        viewPanel.Children.Add(cmbSaveBulletsAs);
+
+        var chkBulletHoverTooltips = new CheckBox
+        {
+            Content = "Point at a bullet to see when it was written",
+            IsChecked = _showBulletHoverTooltips,
+            Margin = new Thickness(0, 12, 0, 10)
+        };
+        viewPanel.Children.Add(chkBulletHoverTooltips);
 
         static FrameworkElement BuildBulletMarker(FancyBulletStyle style)
         {
@@ -1078,6 +1116,9 @@ public partial class MainWindow
             _showHorizontalRuler = chkShowHorizontalRuler.IsChecked == true;
             _showLineAssignments = chkShowLineAssignments.IsChecked == true;
             _showInlineImages = chkShowInlineImages.IsChecked == true;
+            _showSmileys = chkShowSmileys.IsChecked == true;
+            _renderStyledTags = chkRenderStyledTags.IsChecked == true;
+            _renderSpreadsheet = chkRenderSpreadsheet.IsChecked == true;
             if (cmbBulletStyle.SelectedItem is ComboBoxItem selectedStyleItem
                 && selectedStyleItem.Tag is FancyBulletStyle selectedStyle)
             {
@@ -1089,30 +1130,24 @@ public partial class MainWindow
         }
 
         txtVisualWrapColumn.IsEnabled = chkWrapLongLinesVisually.IsChecked == true;
-        chkStyledBullets.Checked += (_, _) => ApplyLiveViewPreviewFromSettingsControls();
-        chkStyledBullets.Unchecked += (_, _) => ApplyLiveViewPreviewFromSettingsControls();
-        chkWrapLongLinesVisually.Checked += (_, _) => ApplyLiveViewPreviewFromSettingsControls();
-        chkWrapLongLinesVisually.Unchecked += (_, _) => ApplyLiveViewPreviewFromSettingsControls();
+        foreach (var box in new[]
+        {
+            chkStyledBullets, chkWrapLongLinesVisually, chkShowHorizontalRuler, chkShowLineAssignments,
+            chkShowInlineImages, chkShowSmileys, chkRenderStyledTags, chkRenderSpreadsheet
+        })
+        {
+            box.Checked += (_, _) => ApplyLiveViewPreviewFromSettingsControls();
+            box.Unchecked += (_, _) => ApplyLiveViewPreviewFromSettingsControls();
+        }
         txtVisualWrapColumn.TextChanged += (_, _) => ApplyLiveViewPreviewFromSettingsControls();
-        chkShowHorizontalRuler.Checked += (_, _) => ApplyLiveViewPreviewFromSettingsControls();
-        chkShowHorizontalRuler.Unchecked += (_, _) => ApplyLiveViewPreviewFromSettingsControls();
-        chkShowLineAssignments.Checked += (_, _) => ApplyLiveViewPreviewFromSettingsControls();
-        chkShowLineAssignments.Unchecked += (_, _) => ApplyLiveViewPreviewFromSettingsControls();
-        chkShowInlineImages.Checked += (_, _) => ApplyLiveViewPreviewFromSettingsControls();
-        chkShowInlineImages.Unchecked += (_, _) => ApplyLiveViewPreviewFromSettingsControls();
         cmbBulletStyle.SelectionChanged += (_, _) => ApplyLiveViewPreviewFromSettingsControls();
         RefreshBulletPreview();
 
-        tabControl.Items.Add(new TabItem
-        {
-            Header = "View",
-            Content = new ScrollViewer { Content = viewPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
-        });
 
-        var fridayPanel = new StackPanel { Margin = new Thickness(12) };
+        AddViewHeader("Fredagsparty");
         var chkFridayFeeling = new CheckBox
         {
-            Content = "Enable Fredagsparty background automatically on Fridays",
+            Content = "Show the Fredagsparty background on Fridays",
             IsChecked = _isFridayFeelingEnabled,
             Margin = new Thickness(0, 0, 0, 10)
         };
@@ -1121,7 +1156,7 @@ public partial class MainWindow
             Padding = new Thickness(10, 2, 10, 2),
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 0, 0, 10),
-            ToolTip = "Left-click toggles Fredagsparty until you quit Noted.\nRight-click for \"until restart.\""
+            ToolTip = "Right-click to turn it off until Noted restarts."
         };
         var miFredagspartyUntilRestart = new MenuItem { Header = "Turn off Fredagsparty until restart" };
         btnFredagspartyUntilAppCloses.ContextMenu = new ContextMenu { Items = { miFredagspartyUntilRestart } };
@@ -1138,8 +1173,8 @@ public partial class MainWindow
             btnFredagspartyUntilAppCloses.IsEnabled = true;
             var on = FredagspartyWouldBeActive(chkFridayFeeling.IsChecked == true);
             btnFredagspartyUntilAppCloses.Content = on
-                ? "Turn off Fredagsparty until app closes"
-                : "Turn on Fredagsparty until app closes";
+                ? "Turn off Fredagsparty until Noted closes"
+                : "Turn on Fredagsparty until Noted closes";
         }
         chkFridayFeeling.Checked += (_, _) => RefreshFredagspartyUntilCloseButtonLabel();
         chkFridayFeeling.Unchecked += (_, _) => RefreshFredagspartyUntilCloseButtonLabel();
@@ -1167,18 +1202,13 @@ public partial class MainWindow
             ApplyFridayFeelingToOpenEditors();
             RefreshFredagspartyUntilCloseButtonLabel();
         };
-        fridayPanel.Children.Add(chkFridayFeeling);
-        fridayPanel.Children.Add(btnFredagspartyUntilAppCloses);
-        tabControl.Items.Add(new TabItem
-        {
-            Header = "Friday",
-            Content = new ScrollViewer { Content = fridayPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
-        });
+        viewPanel.Children.Add(chkFridayFeeling);
+        viewPanel.Children.Add(btnFredagspartyUntilAppCloses);
 
         var tabsSettingsPanel = new StackPanel { Margin = new Thickness(12) };
         tabsSettingsPanel.Children.Add(new TextBlock
         {
-            Text = "Tab Cleanup: treat tabs as stale (soft red in Tools → Tab Cleanup) when last edit is older than this many days:",
+            Text = "Tab Cleanup marks tabs in red when they have not been edited for this many days:",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 8)
         });
@@ -1192,7 +1222,7 @@ public partial class MainWindow
         tabsSettingsPanel.Children.Add(txtTabStaleDays);
         tabsSettingsPanel.Children.Add(new TextBlock
         {
-            Text = $"Closed tabs to keep in {ClosedTabsFileName} ({MinClosedTabsMaxCount}-{MaxClosedTabsMaxCount}):",
+            Text = "Closed tabs to keep:",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 12, 0, 8)
         });
@@ -1206,7 +1236,7 @@ public partial class MainWindow
         tabsSettingsPanel.Children.Add(txtClosedTabsMaxCount);
         tabsSettingsPanel.Children.Add(new TextBlock
         {
-            Text = $"Closed tab retention in days ({MinClosedTabsRetentionDays}-{MaxClosedTabsRetentionDays}, 0 disables age cleanup):",
+            Text = "Delete closed tabs after this many days (0 = never):",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 12, 0, 8)
         });
@@ -1218,49 +1248,18 @@ public partial class MainWindow
             Margin = new Thickness(0, 0, 0, 0)
         };
         tabsSettingsPanel.Children.Add(txtClosedTabsRetentionDays);
-        tabsSettingsPanel.Children.Add(new TextBlock
-        {
-            Text = "Save bullets as:",
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 12, 0, 4)
-        });
-        var cmbSaveBulletsAs = new ComboBox
-        {
-            Width = 120,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 0, 0, 0)
-        };
-        cmbSaveBulletsAs.Items.Add(new ComboBoxItem { Content = "-", Tag = '-' });
-        cmbSaveBulletsAs.Items.Add(new ComboBoxItem { Content = "*", Tag = '*' });
-        cmbSaveBulletsAs.SelectedItem = _saveBulletsAsMarker == '*'
-            ? cmbSaveBulletsAs.Items[1]
-            : cmbSaveBulletsAs.Items[0];
-        tabsSettingsPanel.Children.Add(cmbSaveBulletsAs);
-
-        var chkBulletHoverTooltips = new CheckBox
-        {
-            Content = "Show bullet hover tooltips (for '- ' and '* ' lines)",
-            IsChecked = _showBulletHoverTooltips,
-            Margin = new Thickness(0, 12, 0, 0)
-        };
-        tabsSettingsPanel.Children.Add(chkBulletHoverTooltips);
-        tabControl.Items.Add(new TabItem
-        {
-            Header = "Tabs",
-            Content = new ScrollViewer { Content = tabsSettingsPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
-        });
 
         // --- Documentation tab ---
         var documentationPanel = new StackPanel { Margin = new Thickness(12) };
         documentationPanel.Children.Add(new TextBlock
         {
-            Text = "Documentation packages are written to the backup folder as .docp zip files (text + images). They are also saved when Noted exits; this interval controls how often dirty packages are flushed in between.",
+            Text = "Documentation is saved in the backup folder, with one .docp file per package. It is also saved when Noted closes.",
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 12)
         });
         documentationPanel.Children.Add(new TextBlock
         {
-            Text = $"Save dirty Documentation packages every (minutes, {MinDocumentationSaveIntervalMinutes}–{MaxDocumentationSaveIntervalMinutes}):",
+            Text = "Save changes every (minutes):",
             Margin = new Thickness(0, 0, 0, 4)
         });
         var cmbDocSaveMinutes = new ComboBox
@@ -1282,11 +1281,6 @@ public partial class MainWindow
         if (cmbDocSaveMinutes.SelectedItem == null && cmbDocSaveMinutes.Items.Count > 0)
             cmbDocSaveMinutes.SelectedIndex = 0;
         documentationPanel.Children.Add(cmbDocSaveMinutes);
-        tabControl.Items.Add(new TabItem
-        {
-            Header = "Documentation",
-            Content = new ScrollViewer { Content = documentationPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
-        });
 
         // --- Task Panel tab ---
         var workingTaskAreas = CloneTaskAreas(_taskAreas);
@@ -1382,7 +1376,7 @@ public partial class MainWindow
         var groupRetentionRow = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
         groupRetentionRow.Children.Add(new TextBlock
         {
-            Text = "Remove completed tasks from panel after (0 days + 0 hours = never hide):",
+            Text = "Hide completed tasks after (0 days and 0 hours = never):",
             Margin = new Thickness(0, 0, 0, 6),
             TextWrapping = TextWrapping.Wrap
         });
@@ -1398,7 +1392,7 @@ public partial class MainWindow
         groupRetentionRow.Children.Add(retentionInputRow);
         groupRetentionRow.Children.Add(new TextBlock
         {
-            Text = "Hidden items remain in Recently Completed.",
+            Text = "Hidden tasks are still in Recently Completed.",
             Margin = new Thickness(0, 4, 0, 0),
             FontStyle = FontStyles.Italic,
             TextWrapping = TextWrapping.Wrap
@@ -1430,7 +1424,7 @@ public partial class MainWindow
         var groupShortcutRow = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
         groupShortcutRow.Children.Add(new TextBlock
         {
-            Text = "Selected group shortcut key (single key, e.g. +, W, M):",
+            Text = "Shortcut key for the group (one key, such as +, W or M):",
             Margin = new Thickness(0, 0, 0, 4)
         });
         var txtGroupShortcut = new TextBox { IsEnabled = false };
@@ -1802,7 +1796,7 @@ public partial class MainWindow
         var drawingPanel = new StackPanel { Margin = new Thickness(12) };
         drawingPanel.Children.Add(new TextBlock
         {
-            Text = "Default sizes for new rectangles, circles and diamonds. While you drag a shape out, width and height gently snap to these values when you are within the snap threshold. Individual theme variants can override these defaults under Drawing themes → Custom size.",
+            Text = "Sizes for new shapes. While you drag out a shape it snaps to these sizes when it is close to them. A drawing theme can have its own sizes, under Drawing themes > Custom size.",
             TextWrapping = TextWrapping.Wrap,
             Foreground = ThemeBrushes.DimGray,
             Margin = new Thickness(0, 0, 0, 12),
@@ -1842,9 +1836,9 @@ public partial class MainWindow
         var txtDrawingArrowHorizLabelAngle = new TextBox
         {
             Text = _drawingArrowHorizontalLabelAngleDeg.ToString(),
-            ToolTip = "When the arrow line tilts more than this many degrees off horizontal, the label is "
-                + "drawn upright instead of rotated. Only for arrows with automatic text direction. "
-                + "Individual theme variants can override this default under Drawing themes \u2192 Arrow.",
+            ToolTip = "Text on arrows steeper than this is horizontal instead of following the arrow. "
+                + "Only for arrows with automatic text direction. "
+                + "A drawing theme can have its own angle, under Drawing themes > Arrow.",
         };
         AddDrawingRow(drawingGrid, 0, "Rectangle width (px):", txtDrawingRectWidth);
         AddDrawingRow(drawingGrid, 1, "Rectangle height (px):", txtDrawingRectHeight);
@@ -1852,35 +1846,35 @@ public partial class MainWindow
         AddDrawingRow(drawingGrid, 3, "Circle height (px):", txtDrawingEllipseHeight);
         AddDrawingRow(drawingGrid, 4, "Diamond width (px):", txtDrawingDiamondWidth);
         AddDrawingRow(drawingGrid, 5, "Diamond height (px):", txtDrawingDiamondHeight);
-        AddDrawingRow(drawingGrid, 6, "Snap threshold (px):", txtDrawingSnapThreshold);
+        AddDrawingRow(drawingGrid, 6, "Snap distance (px):", txtDrawingSnapThreshold);
         AddDrawingRow(drawingGrid, 7, "Arrow margin (px):", txtDrawingArrowMargin);
-        AddDrawingRow(drawingGrid, 8, "Arrow label horizontal angle (deg):", txtDrawingArrowHorizLabelAngle);
+        AddDrawingRow(drawingGrid, 8, "Horizontal arrow text from (degrees):", txtDrawingArrowHorizLabelAngle);
         const string drawingPageToolTip = "Sets how much room the book frame gives in a drawing. "
             + "Text and lines still print at the same size.";
         var txtDrawingPageWidth = new TextBox { Text = _drawingPageWidthMm.ToString(), ToolTip = drawingPageToolTip };
         var txtDrawingPageHeight = new TextBox { Text = _drawingPageHeightMm.ToString(), ToolTip = drawingPageToolTip };
-        AddDrawingRow(drawingGrid, 9, "Book page text width (mm):", txtDrawingPageWidth);
-        AddDrawingRow(drawingGrid, 10, "Book page max height (mm):", txtDrawingPageHeight);
+        AddDrawingRow(drawingGrid, 9, "Book page width (mm):", txtDrawingPageWidth);
+        AddDrawingRow(drawingGrid, 10, "Book page height (mm):", txtDrawingPageHeight);
         drawingPanel.Children.Add(drawingGrid);
-        drawingPanel.Children.Add(new TextBlock
-        {
-            Text = $"Stored in {DrawingDefaultSizesStore.FileName} (in the backup folder).",
-            TextWrapping = TextWrapping.Wrap,
-            Foreground = ThemeBrushes.Gray,
-            FontSize = 11,
-            Margin = new Thickness(0, 4, 0, 0),
-        });
-        tabControl.Items.Add(new TabItem
-        {
-            Header = "Drawing",
-            Content = new ScrollViewer { Content = drawingPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
-        });
 
-        tabControl.Items.Add(new TabItem
+
+        void AddTab(string header, UIElement content) => tabControl.Items.Add(new TabItem
         {
-            Header = "Task Panel",
-            Content = new ScrollViewer { Content = taskPanelTab, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
+            Header = header,
+            Content = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
         });
+        AddTab("General", generalPanel);
+        AddTab("View", viewPanel);
+        AddTab("Fonts", fontPanel);
+        AddTab("Colors", colorsContent);
+        AddTab("Shortcuts", shortkeysPanel);
+        AddTab("Tabs", tabsSettingsPanel);
+        AddTab("Task Panel", taskPanelTab);
+        AddTab("Documentation", documentationPanel);
+        AddTab("Drawing", drawingPanel);
+        AddTab("Backup", backupPanel);
+        AddTab("Sync", syncPanel);
+        AddTab("Heartbeat", heartbeatPanel);
 
         var btnOk = new Button { Content = "OK", Width = 80, Margin = new Thickness(0, 0, 8, 0), IsDefault = true };
         var btnCancel = new Button { Content = "Cancel", Width = 80, IsCancel = true };
@@ -1897,7 +1891,7 @@ public partial class MainWindow
         {
             var fbd = new VistaFolderBrowserDialog
             {
-                Description = "Choose folder for session backups",
+                Description = "Choose backup folder",
                 UseDescriptionForTitle = true
             };
             var cur = txtBackup.Text.Trim();
@@ -1929,7 +1923,7 @@ public partial class MainWindow
         {
             var fbd = new VistaFolderBrowserDialog
             {
-                Description = "Choose folder for cloud backup copies",
+                Description = "Choose cloud storage folder",
                 UseDescriptionForTitle = true
             };
             var cur = txtCloudBackup.Text.Trim();
@@ -1961,7 +1955,7 @@ public partial class MainWindow
         {
             var fbd = new VistaFolderBrowserDialog
             {
-                Description = "Choose folder to sync plain text copies of each tab into",
+                Description = "Choose folder to save the text files to",
                 UseDescriptionForTitle = true
             };
             var cur = txtPlainTabsTo.Text.Trim();
@@ -1993,7 +1987,7 @@ public partial class MainWindow
         {
             var fbd = new VistaFolderBrowserDialog
             {
-                Description = "Choose folder to sync plain text tab files from",
+                Description = "Choose folder to read the text files from",
                 UseDescriptionForTitle = true
             };
             var cur = txtPlainTabsFrom.Text.Trim();
@@ -2021,170 +2015,128 @@ public partial class MainWindow
                 txtPlainTabsFrom.Text = fbd.SelectedPath;
         };
 
+        // Shows what is wrong with one setting, on the tab where it is.
+        void ShowProblem(Control field, string message)
+        {
+            DependencyObject? parent = field;
+            while (parent != null && parent is not TabItem)
+                parent = LogicalTreeHelper.GetParent(parent);
+            if (parent is TabItem tab)
+                tab.IsSelected = true;
+            dlg.UpdateLayout();
+            field.BringIntoView();
+            MessageBox.Show(dlg, message, "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+            field.Focus();
+            if (field is TextBox box)
+                box.SelectAll();
+        }
+
+        bool TryReadNumber(TextBox box, string name, int min, int max, out int value)
+        {
+            if (int.TryParse(box.Text, out value) && value >= min && value <= max)
+                return true;
+            ShowProblem(box, $"{name} must be a whole number from {min} to {max}.");
+            return false;
+        }
+
+        bool TryReadColor(ComboBox box, string name, out Color color)
+        {
+            if (TryParseColor(box.Text, out color))
+                return true;
+            ShowProblem(box, $"{name} must be a color name such as Orange, or a code such as #FFE1F0FF.");
+            return false;
+        }
+
+        bool TryReadFolder(TextBox box, string name, out string path)
+        {
+            path = string.Empty;
+            if (string.IsNullOrWhiteSpace(box.Text))
+            {
+                ShowProblem(box, $"Choose a {name}.");
+                return false;
+            }
+            try
+            {
+                path = Path.GetFullPath(box.Text.Trim());
+                return true;
+            }
+            catch
+            {
+                ShowProblem(box, $"The {name} isn't a valid path.");
+                return false;
+            }
+        }
+
         btnOk.Click += (_, _) =>
         {
-            if (string.IsNullOrWhiteSpace(txtBackup.Text))
+            if (!TryReadNumber(txtAutoSave, "Auto-save interval", 5, 86400, out var secs)) return;
+            if (!TryReadNumber(txtLines, "Lines in a new tab", 1, 10000, out var lines)) return;
+            // The line length is greyed out when lines aren't wrapped, so a wrong value there is ignored.
+            var visualWrapColumn = originalVisualLineWrapColumn;
+            if (chkWrapLongLinesVisually.IsChecked == true
+                && !TryReadNumber(txtVisualWrapColumn, "Line length", MinVisualLineWrapColumn, MaxVisualLineWrapColumn, out visualWrapColumn))
+                return;
+            if (string.IsNullOrWhiteSpace(cmbFont.Text))
             {
-                MessageBox.Show("Backup folder cannot be empty.", "Invalid settings", MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
+                ShowProblem(cmbFont, "Choose a font family.");
                 return;
             }
-
-            if (string.IsNullOrWhiteSpace(txtCloudBackup.Text))
+            if (!double.TryParse(txtFontSize.Text, out var fsize) || fsize is not (>= 6 and <= 72))
             {
-                MessageBox.Show("Cloud storage folder cannot be empty.", "Invalid settings", MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
+                ShowProblem(txtFontSize, "Font size must be a number from 6 to 72.");
                 return;
             }
+            if (!TryReadColor(cmbSelectedLineColor, "Selected line color", out var selectedLineColor)) return;
+            if (!TryReadColor(cmbHighlightedLineColor, "Highlighted line color", out var highlightedLineColor)) return;
+            if (!TryReadColor(cmbSelectedHighlightedLineColor, "Selected highlighted line color", out var selectedHighlightedLineColor)) return;
+            if (!TryReadColor(cmbCriticalHighlightedLineColor, "Critical highlighted line color", out var criticalHighlightedLineColor)) return;
+            if (!TryReadColor(cmbSelectedCriticalHighlightedLineColor, "Selected critical highlighted line color", out var selectedCriticalHighlightedLineColor)) return;
 
-            string backupPath;
-            try
+            (string Name, TextBox Box)[] shortcutFields =
+            [
+                ("New tab", txtShortcutNewPrimary),
+                ("New tab, second shortcut", txtShortcutNewSecondary),
+                ("Close tab", txtShortcutClose),
+                ("Rename tab", txtShortcutRename),
+                ("Add 10 blank lines at the end", txtShortcutAddBlankLines),
+                ("Trim trailing empty lines", txtShortcutTrimTrailingEmptyLines),
+                ("Highlight line", txtShortcutToggleHighlight),
+                ("Highlight line as critical", txtShortcutToggleCriticalHighlight),
+                ("Go to line", txtShortcutGoToLine),
+                ("Go to tab", txtShortcutGoToTab),
+                ("MIDI Player", txtShortcutMidiPlayer)
+            ];
+            var usedKeys = new Dictionary<(System.Windows.Input.Key, System.Windows.Input.ModifierKeys), string>();
+            foreach (var (keys, _) in FixedShortcuts)
             {
-                backupPath = Path.GetFullPath(txtBackup.Text.Trim());
+                if (TryParseKeyGesture(keys, out var gesture))
+                    usedKeys[(gesture.Key, gesture.Modifiers)] = string.Empty;
             }
-            catch
+            foreach (var (name, box) in shortcutFields)
             {
-                MessageBox.Show("Backup folder path is not valid.", "Invalid settings", MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-                return;
-            }
-
-            string cloudBackupPath;
-            try
-            {
-                cloudBackupPath = Path.GetFullPath(txtCloudBackup.Text.Trim());
-            }
-            catch
-            {
-                MessageBox.Show("Cloud storage folder path is not valid.", "Invalid settings", MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-                return;
-            }
-
-            string cloudPlainTabsToFolderValue = string.Empty;
-            if (!string.IsNullOrWhiteSpace(txtPlainTabsTo.Text))
-            {
-                try
+                var text = box.Text.Trim();
+                if (text.Length == 0 && box == txtShortcutNewSecondary)
+                    continue;
+                if (!TryParseKeyGesture(text, out var gesture))
                 {
-                    cloudPlainTabsToFolderValue = Path.GetFullPath(txtPlainTabsTo.Text.Trim());
+                    ShowProblem(box, text.Length == 0
+                        ? $"{name} needs a shortcut."
+                        : $"{name}: {text} isn't a shortcut. Write it like Ctrl+N, Ctrl+Shift+N or F2.");
+                    return;
                 }
-                catch
+                if (!usedKeys.TryAdd((gesture.Key, gesture.Modifiers), name))
                 {
-                    MessageBox.Show("Sync-to plain text tabs folder path is not valid.", "Invalid settings",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Warning);
+                    var other = usedKeys[(gesture.Key, gesture.Modifiers)];
+                    ShowProblem(box, other.Length == 0
+                        ? $"{name} can't use {text}. It is one of the shortcuts that can't be changed."
+                        : $"{other} and {name} both use {text}. Change one of them.");
                     return;
                 }
             }
 
-            string cloudPlainTabsFromFolderValue = string.Empty;
-            if (!string.IsNullOrWhiteSpace(txtPlainTabsFrom.Text))
-            {
-                try
-                {
-                    cloudPlainTabsFromFolderValue = Path.GetFullPath(txtPlainTabsFrom.Text.Trim());
-                }
-                catch
-                {
-                    MessageBox.Show("Sync-from plain text tabs folder path is not valid.", "Invalid settings",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Warning);
-                    return;
-                }
-            }
-
-            if (chkPlainTabsOut.IsChecked == true && string.IsNullOrWhiteSpace(cloudPlainTabsToFolderValue))
-            {
-                MessageBox.Show(
-                    "Sync-to plain text tabs folder cannot be empty when syncing each tab as a plain text file.",
-                    "Invalid settings", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            if (chkInstream.IsChecked == true && string.IsNullOrWhiteSpace(cloudPlainTabsFromFolderValue))
-            {
-                MessageBox.Show(
-                    "Sync-from plain text tabs folder cannot be empty when pulling edits back into Noted.",
-                    "Invalid settings", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            if (chkPlainTabsAlsoCloudSave.IsChecked == true
-                && (!chkPlainTabsOut.IsChecked == true || string.IsNullOrWhiteSpace(cloudPlainTabsToFolderValue)))
-            {
-                MessageBox.Show(
-                    "Turn off \"Also sync plain text files during cloud save\", or enable sync to a plain text folder and set its path.",
-                    "Invalid settings", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            var shortcutNewPrimary = txtShortcutNewPrimary.Text.Trim();
-            var shortcutNewSecondary = txtShortcutNewSecondary.Text.Trim();
-            var shortcutClose = txtShortcutClose.Text.Trim();
-            var shortcutRename = txtShortcutRename.Text.Trim();
-            var shortcutAddBlankLines = txtShortcutAddBlankLines.Text.Trim();
-            var shortcutTrimTrailingEmptyLines = txtShortcutTrimTrailingEmptyLines.Text.Trim();
-            var shortcutToggleHighlight = txtShortcutToggleHighlight.Text.Trim();
-            var shortcutToggleCriticalHighlight = txtShortcutToggleCriticalHighlight.Text.Trim();
-            var shortcutGoToLine = txtShortcutGoToLine.Text.Trim();
-            var shortcutGoToTab = txtShortcutGoToTab.Text.Trim();
-            var shortcutMidiPlayer = txtShortcutMidiPlayer.Text.Trim();
-
-            if (string.IsNullOrWhiteSpace(shortcutNewPrimary)
-                || string.IsNullOrWhiteSpace(shortcutClose)
-                || string.IsNullOrWhiteSpace(shortcutRename)
-                || string.IsNullOrWhiteSpace(shortcutAddBlankLines)
-                || string.IsNullOrWhiteSpace(shortcutTrimTrailingEmptyLines)
-                || string.IsNullOrWhiteSpace(shortcutToggleHighlight)
-                || string.IsNullOrWhiteSpace(shortcutToggleCriticalHighlight)
-                || string.IsNullOrWhiteSpace(shortcutGoToLine)
-                || string.IsNullOrWhiteSpace(shortcutGoToTab)
-                || string.IsNullOrWhiteSpace(shortcutMidiPlayer))
-            {
-                MessageBox.Show("Shortcut fields cannot be empty (except secondary New tab shortcut).",
-                    "Invalid settings", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            if (!TryParseKeyGesture(shortcutNewPrimary, out _)
-                || (!string.IsNullOrWhiteSpace(shortcutNewSecondary) && !TryParseKeyGesture(shortcutNewSecondary, out _))
-                || !TryParseKeyGesture(shortcutClose, out _)
-                || !TryParseKeyGesture(shortcutRename, out _)
-                || !TryParseKeyGesture(shortcutAddBlankLines, out _)
-                || !TryParseKeyGesture(shortcutTrimTrailingEmptyLines, out _)
-                || !TryParseKeyGesture(shortcutToggleHighlight, out _)
-                || !TryParseKeyGesture(shortcutToggleCriticalHighlight, out _)
-                || !TryParseKeyGesture(shortcutGoToLine, out _)
-                || !TryParseKeyGesture(shortcutGoToTab, out _)
-                || !TryParseKeyGesture(shortcutMidiPlayer, out _))
-            {
-                MessageBox.Show("One or more shortcuts have an invalid format.\nUse values like Ctrl+N, Ctrl+Shift+N, F2.",
-                    "Invalid settings", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            var shortcutList = new List<string>
-            {
-                shortcutNewPrimary,
-                shortcutClose,
-                shortcutRename,
-                shortcutAddBlankLines,
-                shortcutTrimTrailingEmptyLines,
-                shortcutToggleHighlight,
-                shortcutToggleCriticalHighlight,
-                shortcutGoToLine,
-                shortcutGoToTab,
-                shortcutMidiPlayer
-            };
-            if (!string.IsNullOrWhiteSpace(shortcutNewSecondary))
-                shortcutList.Add(shortcutNewSecondary);
-            shortcutList.Add(DefaultShortcutFakeSave);
-            if (shortcutList.Count != shortcutList.Distinct(StringComparer.OrdinalIgnoreCase).Count())
-            {
-                MessageBox.Show("Shortcut keys must be unique across actions (Ctrl+S is reserved and does not save your work).", "Invalid settings",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
+            if (!TryReadNumber(txtTabStaleDays, "Days before Tab Cleanup marks a tab", 1, 3650, out var staleDays)) return;
+            if (!TryReadNumber(txtClosedTabsMaxCount, "Closed tabs to keep", MinClosedTabsMaxCount, MaxClosedTabsMaxCount, out var closedTabsMaxCount)) return;
+            if (!TryReadNumber(txtClosedTabsRetentionDays, "Days before closed tabs are deleted", MinClosedTabsRetentionDays, MaxClosedTabsRetentionDays, out var closedTabsRetentionDays)) return;
 
             if (!ApplySelectedGroupShortcut())
                 return;
@@ -2209,13 +2161,53 @@ public partial class MainWindow
                     .Select(group => group.ShortcutKey ?? string.Empty)
                     .Where(shortcut => shortcut.Length > 0)
                     .ToList();
-                if (usedShortcuts.Count != usedShortcuts.Distinct(StringComparer.OrdinalIgnoreCase).Count())
+                var repeated = usedShortcuts.GroupBy(s => s, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
+                if (repeated != null)
                 {
-                    MessageBox.Show($"Area '{area.Name}' has duplicate group shortcut keys. Each group in an area must have a unique shortcut.",
-                        "Task Panel", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    areasList.SelectedItem = area;
+                    ShowProblem(txtGroupShortcut, $"Two groups in the area {area.Name} use the shortcut key {repeated.Key}. Change one of them.");
                     return;
                 }
             }
+
+            if (!TryReadNumber(txtDrawingRectWidth, "Rectangle width", MinDrawingShapeSizePx, MaxDrawingShapeSizePx, out var drawingRectWidth)) return;
+            if (!TryReadNumber(txtDrawingRectHeight, "Rectangle height", MinDrawingShapeSizePx, MaxDrawingShapeSizePx, out var drawingRectHeight)) return;
+            if (!TryReadNumber(txtDrawingEllipseWidth, "Circle width", MinDrawingShapeSizePx, MaxDrawingShapeSizePx, out var drawingEllipseWidth)) return;
+            if (!TryReadNumber(txtDrawingEllipseHeight, "Circle height", MinDrawingShapeSizePx, MaxDrawingShapeSizePx, out var drawingEllipseHeight)) return;
+            if (!TryReadNumber(txtDrawingDiamondWidth, "Diamond width", MinDrawingShapeSizePx, MaxDrawingShapeSizePx, out var drawingDiamondWidth)) return;
+            if (!TryReadNumber(txtDrawingDiamondHeight, "Diamond height", MinDrawingShapeSizePx, MaxDrawingShapeSizePx, out var drawingDiamondHeight)) return;
+            if (!TryReadNumber(txtDrawingSnapThreshold, "Snap distance", 2, 80, out var drawingSnapThreshold)) return;
+            if (!TryReadNumber(txtDrawingArrowMargin, "Arrow margin", MinDrawingArrowClearanceMarginPx, MaxDrawingArrowClearanceMarginPx, out var drawingArrowMargin)) return;
+            if (!TryReadNumber(txtDrawingArrowHorizLabelAngle, "Horizontal arrow text", MinDrawingArrowHorizontalLabelAngleDeg, MaxDrawingArrowHorizontalLabelAngleDeg, out var drawingArrowHorizLabelAngle)) return;
+            if (!TryReadNumber(txtDrawingPageWidth, "Book page width", MinDrawingPageMm, MaxDrawingPageWidthMm, out var drawingPageWidth)) return;
+            if (!TryReadNumber(txtDrawingPageHeight, "Book page height", MinDrawingPageMm, MaxDrawingPageHeightMm, out var drawingPageHeight)) return;
+
+            if (!TryReadFolder(txtBackup, "backup folder", out var backupPath)) return;
+            if (!TryReadFolder(txtCloudBackup, "cloud storage folder", out var cloudBackupPath)) return;
+            var cloudHours = cmbCloudHours.SelectedItem is int hours ? hours : 0;
+            var cloudMinutes = cmbCloudMinutes.SelectedItem is int minutes ? minutes : 0;
+            if (cloudHours == 0 && cloudMinutes == 0)
+            {
+                ShowProblem(cmbCloudMinutes, "Cloud save interval must be at least 5 minutes.");
+                return;
+            }
+
+            // The sync folders are only needed when that direction is turned on.
+            var cloudPlainTabsToFolderValue = string.Empty;
+            if ((chkPlainTabsOut.IsChecked == true || !string.IsNullOrWhiteSpace(txtPlainTabsTo.Text))
+                && !TryReadFolder(txtPlainTabsTo, "folder to save text files to", out cloudPlainTabsToFolderValue))
+                return;
+            var cloudPlainTabsFromFolderValue = string.Empty;
+            if ((chkInstream.IsChecked == true || !string.IsNullOrWhiteSpace(txtPlainTabsFrom.Text))
+                && !TryReadFolder(txtPlainTabsFrom, "folder to read text files from", out cloudPlainTabsFromFolderValue))
+                return;
+
+            if (cmbUptimeHeartbeatMinutes.SelectedItem is not ComboBoxItem { Tag: int uptimeMinutes })
+            {
+                ShowProblem(cmbUptimeHeartbeatMinutes, "Choose how often to write the heartbeat log.");
+                return;
+            }
+            var uptimeHeartbeatSeconds = uptimeMinutes * 60;
 
             var selectedFancyBulletStyle = FancyBulletStyle.Dot;
             if (cmbBulletStyle.SelectedItem is ComboBoxItem selectedStyleItem
@@ -2224,219 +2216,163 @@ public partial class MainWindow
                 selectedFancyBulletStyle = selectedStyle;
             }
 
-            var uptimeHeartbeatSeconds = 0;
-            if (cmbUptimeHeartbeatMinutes.SelectedItem is ComboBoxItem uptimeItem
-                && uptimeItem.Tag is int uptimeMinutes
-                && UptimeHeartbeatIntervalMinutes.Contains(uptimeMinutes))
+            var backupFolderChanges = !string.Equals(Path.GetFullPath(_backupFolder), Path.GetFullPath(backupPath),
+                StringComparison.OrdinalIgnoreCase);
+            if (backupFolderChanges && !TryCopyNotesToNewBackupFolder(backupPath, dlg))
+                return;
+
+            _backupAdditionalIncludeSettingsFile = chkBackupAddSettings.IsChecked == true;
+            _backupAdditionalIncludeAppLog = chkBackupAddLog.IsChecked == true;
+            _backupAdditionalIncludeHeartbeatLogs = chkBackupAddHeartbeat.IsChecked == true;
+            _backupAdditionalIncludeTodoItems = chkBackupAddTodos.IsChecked == true;
+            _backupAdditionalIncludeStateConfig = chkBackupAddStateConfig.IsChecked == true;
+            _backupAdditionalIncludeSessionState = chkBackupAddSessionState.IsChecked == true;
+            _backupAdditionalIncludeSafePaste = chkBackupAddSafePaste.IsChecked == true;
+            _backupAdditionalIncludeTimeReports = chkBackupAddTimeReports.IsChecked == true;
+            _backupAdditionalIncludeProjectLineCounter = chkBackupAddProjectLineCounter.IsChecked == true;
+            _backupAdditionalIncludeTaskPanel = chkBackupAddTaskPanel.IsChecked == true;
+            _backupAdditionalIncludeAlarms = chkBackupAddAlarms.IsChecked == true;
+            _backupAdditionalIncludeStandup = chkBackupAddStandup.IsChecked == true;
+            _backupAdditionalIncludeMessageOverlay = chkBackupAddMessageOverlay.IsChecked == true;
+            _backupAdditionalIncludeMidiCustomSongs = chkBackupAddMidi.IsChecked == true;
+            _backupAdditionalIncludeImages = chkBackupAddImages.IsChecked == true;
+
+            var previousBackupFolder = _backupFolder;
+            if (backupFolderChanges)
             {
-                uptimeHeartbeatSeconds = uptimeMinutes * 60;
+                CopyClosedTabsFileToBackupFolder(previousBackupFolder, backupPath);
+                CopySearchFilesHistoryFileToBackupFolder(previousBackupFolder, backupPath);
+                CopyMongoSrvLookupHistoryFileToBackupFolder(previousBackupFolder, backupPath);
+                CopyJsonPrettyHistoryFileToBackupFolder(previousBackupFolder, backupPath);
+                CopySelectedAdditionalBackupArtifacts(previousBackupFolder, backupPath);
             }
 
-            if (int.TryParse(txtAutoSave.Text, out int secs) && secs >= 5
-                && uptimeHeartbeatSeconds > 0
-                && int.TryParse(txtLines.Text, out int lines) && lines >= 1
-                && double.TryParse(txtFontSize.Text, out double fsize) && fsize >= 6
-                && !string.IsNullOrWhiteSpace(cmbFont.Text)
-                && int.TryParse(txtVisualWrapColumn.Text, out int visualWrapColumn)
-                && visualWrapColumn >= MinVisualLineWrapColumn
-                && visualWrapColumn <= MaxVisualLineWrapColumn
-                && cmbCloudHours.SelectedItem is int cloudHours && cloudHours >= 0 && cloudHours <= 50
-                && cmbCloudMinutes.SelectedItem is int cloudMinutes && cloudMinutes >= 0
-                && cloudMinutes <= 55 && cloudMinutes % 5 == 0
-                && (cloudHours > 0 || cloudMinutes > 0)
-                && TryParseColor(cmbSelectedLineColor.Text, out var selectedLineColor)
-                && TryParseColor(cmbHighlightedLineColor.Text, out var highlightedLineColor)
-                && TryParseColor(cmbSelectedHighlightedLineColor.Text, out var selectedHighlightedLineColor)
-                && TryParseColor(cmbCriticalHighlightedLineColor.Text, out var criticalHighlightedLineColor)
-                && TryParseColor(cmbSelectedCriticalHighlightedLineColor.Text, out var selectedCriticalHighlightedLineColor)
-                && int.TryParse(txtTabStaleDays.Text, out int staleDays) && staleDays >= 1 && staleDays <= 3650
-                && int.TryParse(txtClosedTabsMaxCount.Text, out int closedTabsMaxCount)
-                && closedTabsMaxCount >= MinClosedTabsMaxCount && closedTabsMaxCount <= MaxClosedTabsMaxCount
-                && int.TryParse(txtClosedTabsRetentionDays.Text, out int closedTabsRetentionDays)
-                && closedTabsRetentionDays >= MinClosedTabsRetentionDays && closedTabsRetentionDays <= MaxClosedTabsRetentionDays
-                && int.TryParse(txtDrawingRectWidth.Text, out int drawingRectWidth)
-                && drawingRectWidth >= MinDrawingShapeSizePx && drawingRectWidth <= MaxDrawingShapeSizePx
-                && int.TryParse(txtDrawingRectHeight.Text, out int drawingRectHeight)
-                && drawingRectHeight >= MinDrawingShapeSizePx && drawingRectHeight <= MaxDrawingShapeSizePx
-                && int.TryParse(txtDrawingEllipseWidth.Text, out int drawingEllipseWidth)
-                && drawingEllipseWidth >= MinDrawingShapeSizePx && drawingEllipseWidth <= MaxDrawingShapeSizePx
-                && int.TryParse(txtDrawingEllipseHeight.Text, out int drawingEllipseHeight)
-                && drawingEllipseHeight >= MinDrawingShapeSizePx && drawingEllipseHeight <= MaxDrawingShapeSizePx
-                && int.TryParse(txtDrawingDiamondWidth.Text, out int drawingDiamondWidth)
-                && drawingDiamondWidth >= MinDrawingShapeSizePx && drawingDiamondWidth <= MaxDrawingShapeSizePx
-                && int.TryParse(txtDrawingDiamondHeight.Text, out int drawingDiamondHeight)
-                && drawingDiamondHeight >= MinDrawingShapeSizePx && drawingDiamondHeight <= MaxDrawingShapeSizePx
-                && int.TryParse(txtDrawingSnapThreshold.Text, out int drawingSnapThreshold)
-                && drawingSnapThreshold >= 2 && drawingSnapThreshold <= 80
-                && int.TryParse(txtDrawingArrowMargin.Text, out int drawingArrowMargin)
-                && drawingArrowMargin >= MinDrawingArrowClearanceMarginPx
-                && drawingArrowMargin <= MaxDrawingArrowClearanceMarginPx
-                && int.TryParse(txtDrawingArrowHorizLabelAngle.Text, out int drawingArrowHorizLabelAngle)
-                && drawingArrowHorizLabelAngle >= MinDrawingArrowHorizontalLabelAngleDeg
-                && drawingArrowHorizLabelAngle <= MaxDrawingArrowHorizontalLabelAngleDeg
-                && int.TryParse(txtDrawingPageWidth.Text, out int drawingPageWidth)
-                && drawingPageWidth >= MinDrawingPageMm && drawingPageWidth <= MaxDrawingPageWidthMm
-                && int.TryParse(txtDrawingPageHeight.Text, out int drawingPageHeight)
-                && drawingPageHeight >= MinDrawingPageMm && drawingPageHeight <= MaxDrawingPageHeightMm)
+            _backupFolder = backupPath;
+            ColorPaletteService.SharedBackupFolder = _backupFolder;
+            EnsureBackupImagesFolderExists();
+            _inlineImageCache.Clear();
+            if (backupFolderChanges)
+                AddNotesFoundInNewBackupFolder();
+            _cloudBackupFolder = cloudBackupPath;
+            _cloudSyncTabsPlainTextEnabled = chkPlainTabsOut.IsChecked == true;
+            _cloudSyncTabsPlainTextFolder = cloudPlainTabsToFolderValue;
+            _cloudSyncTabsPlainTextAlsoDuringCloudSave = chkPlainTabsAlsoCloudSave.IsChecked == true;
+            _cloudSaveIntervalHours = cloudHours;
+            _cloudSaveIntervalMinutes = cloudMinutes;
+            if (cmbPlainTabsSyncHours.SelectedItem is int plainSyncHoursValue && plainSyncHoursValue >= 0 && plainSyncHoursValue <= 50)
+                _cloudSyncTabsPlainTextSyncHours = plainSyncHoursValue;
+            if (cmbPlainTabsSyncMinutes.SelectedItem is int plainSyncMinutesValue
+                && _windowSettingsService.TryGetValidPlainTextTabSyncMinutes(
+                    plainSyncMinutesValue, _cloudSyncTabsPlainTextSyncHours, out var plainSyncM))
+                _cloudSyncTabsPlainTextSyncMinutes = plainSyncM;
+            _cloudSyncTabsPlainTextInFolder = cloudPlainTabsFromFolderValue;
+            _cloudSyncTabsPlainTextInstreamEnabled = chkInstream.IsChecked == true
+                && !string.IsNullOrWhiteSpace(_cloudSyncTabsPlainTextInFolder);
+            _lastCloudSaveUtc = GetLatestBackupWriteUtcOrMin(_cloudBackupFolder);
+            _autoSaveTimer.Interval = TimeSpan.FromSeconds(secs);
+            if (cmbDocSaveMinutes.SelectedItem is ComboBoxItem docSaveItem && docSaveItem.Tag is int docSaveMinutes)
+                ApplyDocumentationSaveIntervalFromSettings(docSaveMinutes);
+            _uptimeHeartbeatSeconds = uptimeHeartbeatSeconds;
+            _writeUptimeHeartbeatInNoted = chkWriteUptimeHeartbeatInNoted.IsChecked == true;
+            _useStandaloneHeartbeatApp = chkUseStandaloneHeartbeatApp.IsChecked == true;
+            StartBackupHeartbeatTimer();
+            _initialLines = lines;
+            _fontFamily = cmbFont.Text.Trim();
+            _fontSize = fsize;
+            _fontWeight = weights[cmbFontWeight.SelectedIndex].Value;
+            _shortcutNewPrimary = txtShortcutNewPrimary.Text.Trim();
+            _shortcutNewSecondary = txtShortcutNewSecondary.Text.Trim();
+            _shortcutCloseTab = txtShortcutClose.Text.Trim();
+            _shortcutRenameTab = txtShortcutRename.Text.Trim();
+            _shortcutAddBlankLines = txtShortcutAddBlankLines.Text.Trim();
+            _shortcutTrimTrailingEmptyLines = txtShortcutTrimTrailingEmptyLines.Text.Trim();
+            _shortcutToggleHighlight = txtShortcutToggleHighlight.Text.Trim();
+            _shortcutToggleCriticalHighlight = txtShortcutToggleCriticalHighlight.Text.Trim();
+            _shortcutGoToLine = txtShortcutGoToLine.Text.Trim();
+            _shortcutGoToTab = txtShortcutGoToTab.Text.Trim();
+            _shortcutMidiPlayer = txtShortcutMidiPlayer.Text.Trim();
+            _theme = AppTheme.Normalize(cmbTheme.SelectedItem as string);
+            _selectedLineColor = selectedLineColor;
+            _highlightedLineColor = highlightedLineColor;
+            _selectedHighlightedLineColor = selectedHighlightedLineColor;
+            _criticalHighlightedLineColor = criticalHighlightedLineColor;
+            _selectedCriticalHighlightedLineColor = selectedCriticalHighlightedLineColor;
+            _isFridayFeelingEnabled = chkFridayFeeling.IsChecked == true;
+            _fancyBulletsEnabled = chkStyledBullets.IsChecked == true;
+            _wrapLongLinesVisually = chkWrapLongLinesVisually.IsChecked == true;
+            _visualLineWrapColumn = NormalizeVisualLineWrapColumn(visualWrapColumn);
+            _showHorizontalRuler = chkShowHorizontalRuler.IsChecked == true;
+            _showLineAssignments = chkShowLineAssignments.IsChecked == true;
+            _showInlineImages = chkShowInlineImages.IsChecked == true;
+            _showSmileys = chkShowSmileys.IsChecked == true;
+            _renderStyledTags = chkRenderStyledTags.IsChecked == true;
+            _renderSpreadsheet = chkRenderSpreadsheet.IsChecked == true;
+            _fancyBulletStyle = selectedFancyBulletStyle;
+            _externalBrowserForLinks = NormalizeExternalBrowserChoice(
+                cmbExternalBrowser.SelectedItem is ComboBoxItem browserItem && browserItem.Tag is ExternalBrowserChoice eb
+                    ? eb
+                    : ExternalBrowserChoice.Default);
+            SyncExternalBrowserLauncherPreference();
+
+            // Task Panel settings
+            var newTitle = (txtTaskPanelTitle.Text ?? string.Empty).Trim();
+            _taskPanelTitle = string.IsNullOrWhiteSpace(newTitle) ? DefaultTaskPanelTitle : newTitle;
+            _taskPanelMinWidthPx = NormalizeTaskPanelMinWidthPx(workingTaskPanelMinWidthPx);
+            _taskPanelMaxWidthPx = NormalizeTaskPanelMaxWidthPx(_taskPanelMinWidthPx, workingTaskPanelMaxWidthPx);
+            _maxTodoTaskNameLength = NormalizeMaxTodoTaskNameLength(workingMaxTodoTaskNameLength);
+            _taskAreas = workingTaskAreas;
+            if (!_taskAreas.Any(a => string.Equals(a.Id, _currentTaskAreaId, StringComparison.OrdinalIgnoreCase)))
+                _currentTaskAreaId = _taskAreas.Count > 0 ? _taskAreas[0].Id : DefaultTaskAreaId;
+            MigrateLegacyTodoItemsToGroups();
+            ClampAllTodoItemTextsToMaxLength();
+            UpdateTodoPanelTitleText();
+            RefreshTodoAreaSelector();
+            UpdateTodoPanelVisibility();
+            RenderTodoLists();
+
+            _tabCleanupStaleDays = staleDays;
+            _closedTabsMaxCount = closedTabsMaxCount;
+            _closedTabsRetentionDays = closedTabsRetentionDays;
+            _showBulletHoverTooltips = chkBulletHoverTooltips.IsChecked == true;
+            _saveBulletsAsMarker = cmbSaveBulletsAs.SelectedItem is ComboBoxItem saveBulletItem
+                && saveBulletItem.Tag is char saveBulletTag
+                && saveBulletTag == '*'
+                ? '*'
+                : '-';
+            _drawingDefaultRectangleWidth = drawingRectWidth;
+            _drawingDefaultRectangleHeight = drawingRectHeight;
+            _drawingDefaultEllipseWidth = drawingEllipseWidth;
+            _drawingDefaultEllipseHeight = drawingEllipseHeight;
+            _drawingDefaultDiamondWidth = drawingDiamondWidth;
+            _drawingDefaultDiamondHeight = drawingDiamondHeight;
+            _drawingShapeSizeSnapThresholdPx = drawingSnapThreshold;
+            _drawingArrowClearanceMarginPx = drawingArrowMargin;
+            _drawingArrowHorizontalLabelAngleDeg = drawingArrowHorizLabelAngle;
+            _drawingPageWidthMm = drawingPageWidth;
+            _drawingPageHeightMm = drawingPageHeight;
+            SaveDrawingDefaultSizes();
+            SaveClosedTabHistory();
+
+            // Apply font to all open editors
+            var family = EditorFont.Resolve(_fontFamily);
+            var weight = FontWeight.FromOpenTypeWeight(_fontWeight);
+            foreach (var doc in _docs.Values)
             {
-                var backupFolderChanges = !string.Equals(Path.GetFullPath(_backupFolder), Path.GetFullPath(backupPath),
-                    StringComparison.OrdinalIgnoreCase);
-                if (backupFolderChanges && !TryCopyNotesToNewBackupFolder(backupPath, dlg))
-                    return;
-
-                _backupAdditionalIncludeSettingsFile = chkBackupAddSettings.IsChecked == true;
-                _backupAdditionalIncludeAppLog = chkBackupAddLog.IsChecked == true;
-                _backupAdditionalIncludeHeartbeatLogs = chkBackupAddHeartbeat.IsChecked == true;
-                _backupAdditionalIncludeTodoItems = chkBackupAddTodos.IsChecked == true;
-                _backupAdditionalIncludeStateConfig = chkBackupAddStateConfig.IsChecked == true;
-                _backupAdditionalIncludeSessionState = chkBackupAddSessionState.IsChecked == true;
-                _backupAdditionalIncludeSafePaste = chkBackupAddSafePaste.IsChecked == true;
-                _backupAdditionalIncludeTimeReports = chkBackupAddTimeReports.IsChecked == true;
-                _backupAdditionalIncludeProjectLineCounter = chkBackupAddProjectLineCounter.IsChecked == true;
-                _backupAdditionalIncludeTaskPanel = chkBackupAddTaskPanel.IsChecked == true;
-                _backupAdditionalIncludeAlarms = chkBackupAddAlarms.IsChecked == true;
-                _backupAdditionalIncludeStandup = chkBackupAddStandup.IsChecked == true;
-                _backupAdditionalIncludeMessageOverlay = chkBackupAddMessageOverlay.IsChecked == true;
-                _backupAdditionalIncludeMidiCustomSongs = chkBackupAddMidi.IsChecked == true;
-                _backupAdditionalIncludeImages = chkBackupAddImages.IsChecked == true;
-
-                var previousBackupFolder = _backupFolder;
-                if (backupFolderChanges)
-                {
-                    CopyClosedTabsFileToBackupFolder(previousBackupFolder, backupPath);
-                    CopySearchFilesHistoryFileToBackupFolder(previousBackupFolder, backupPath);
-                    CopyMongoSrvLookupHistoryFileToBackupFolder(previousBackupFolder, backupPath);
-                    CopyJsonPrettyHistoryFileToBackupFolder(previousBackupFolder, backupPath);
-                    CopySelectedAdditionalBackupArtifacts(previousBackupFolder, backupPath);
-                }
-
-                _backupFolder = backupPath;
-                ColorPaletteService.SharedBackupFolder = _backupFolder;
-                EnsureBackupImagesFolderExists();
-                _inlineImageCache.Clear();
-                if (backupFolderChanges)
-                    AddNotesFoundInNewBackupFolder();
-                _cloudBackupFolder = cloudBackupPath;
-                _cloudSyncTabsPlainTextEnabled = chkPlainTabsOut.IsChecked == true;
-                _cloudSyncTabsPlainTextFolder = cloudPlainTabsToFolderValue;
-                _cloudSyncTabsPlainTextAlsoDuringCloudSave = chkPlainTabsAlsoCloudSave.IsChecked == true;
-                _cloudSaveIntervalHours = cloudHours;
-                _cloudSaveIntervalMinutes = cloudMinutes;
-                if (cmbPlainTabsSyncHours.SelectedItem is int plainSyncHoursValue && plainSyncHoursValue >= 0 && plainSyncHoursValue <= 50)
-                    _cloudSyncTabsPlainTextSyncHours = plainSyncHoursValue;
-                if (cmbPlainTabsSyncMinutes.SelectedItem is int plainSyncMinutesValue
-                    && _windowSettingsService.TryGetValidPlainTextTabSyncMinutes(
-                        plainSyncMinutesValue, _cloudSyncTabsPlainTextSyncHours, out var plainSyncM))
-                    _cloudSyncTabsPlainTextSyncMinutes = plainSyncM;
-                _cloudSyncTabsPlainTextInFolder = cloudPlainTabsFromFolderValue;
-                _cloudSyncTabsPlainTextInstreamEnabled = chkInstream.IsChecked == true
-                    && !string.IsNullOrWhiteSpace(_cloudSyncTabsPlainTextInFolder);
-                _lastCloudSaveUtc = GetLatestBackupWriteUtcOrMin(_cloudBackupFolder);
-                _autoSaveTimer.Interval = TimeSpan.FromSeconds(secs);
-                if (cmbDocSaveMinutes.SelectedItem is ComboBoxItem docSaveItem && docSaveItem.Tag is int docSaveMinutes)
-                    ApplyDocumentationSaveIntervalFromSettings(docSaveMinutes);
-                _uptimeHeartbeatSeconds = uptimeHeartbeatSeconds;
-                _writeUptimeHeartbeatInNoted = chkWriteUptimeHeartbeatInNoted.IsChecked == true;
-                _useStandaloneHeartbeatApp = chkUseStandaloneHeartbeatApp.IsChecked == true;
-                StartBackupHeartbeatTimer();
-                _initialLines = lines;
-                _fontFamily = cmbFont.Text.Trim();
-                _fontSize = fsize;
-                _fontWeight = weights[cmbFontWeight.SelectedIndex].Value;
-                _shortcutNewPrimary = shortcutNewPrimary;
-                _shortcutNewSecondary = shortcutNewSecondary;
-                _shortcutCloseTab = shortcutClose;
-                _shortcutRenameTab = shortcutRename;
-                _shortcutAddBlankLines = shortcutAddBlankLines;
-                _shortcutTrimTrailingEmptyLines = shortcutTrimTrailingEmptyLines;
-                _shortcutToggleHighlight = shortcutToggleHighlight;
-                _shortcutToggleCriticalHighlight = shortcutToggleCriticalHighlight;
-                _shortcutGoToLine = shortcutGoToLine;
-                _shortcutGoToTab = shortcutGoToTab;
-                _shortcutMidiPlayer = shortcutMidiPlayer;
-                _theme = AppTheme.Normalize(cmbTheme.SelectedItem as string);
-                _selectedLineColor = selectedLineColor;
-                _highlightedLineColor = highlightedLineColor;
-                _selectedHighlightedLineColor = selectedHighlightedLineColor;
-                _criticalHighlightedLineColor = criticalHighlightedLineColor;
-                _selectedCriticalHighlightedLineColor = selectedCriticalHighlightedLineColor;
-                _isFridayFeelingEnabled = chkFridayFeeling.IsChecked == true;
-                _fancyBulletsEnabled = chkStyledBullets.IsChecked == true;
-                _wrapLongLinesVisually = chkWrapLongLinesVisually.IsChecked == true;
-                _visualLineWrapColumn = NormalizeVisualLineWrapColumn(visualWrapColumn);
-                _showHorizontalRuler = chkShowHorizontalRuler.IsChecked == true;
-                _showLineAssignments = chkShowLineAssignments.IsChecked == true;
-                _showInlineImages = chkShowInlineImages.IsChecked == true;
-                _fancyBulletStyle = selectedFancyBulletStyle;
-                _externalBrowserForLinks = NormalizeExternalBrowserChoice(
-                    cmbExternalBrowser.SelectedItem is ComboBoxItem browserItem && browserItem.Tag is ExternalBrowserChoice eb
-                        ? eb
-                        : ExternalBrowserChoice.Default);
-                SyncExternalBrowserLauncherPreference();
-
-                // Task Panel settings
-                var newTitle = (txtTaskPanelTitle.Text ?? string.Empty).Trim();
-                _taskPanelTitle = string.IsNullOrWhiteSpace(newTitle) ? DefaultTaskPanelTitle : newTitle;
-                _taskPanelMinWidthPx = NormalizeTaskPanelMinWidthPx(workingTaskPanelMinWidthPx);
-                _taskPanelMaxWidthPx = NormalizeTaskPanelMaxWidthPx(_taskPanelMinWidthPx, workingTaskPanelMaxWidthPx);
-                _maxTodoTaskNameLength = NormalizeMaxTodoTaskNameLength(workingMaxTodoTaskNameLength);
-                _taskAreas = workingTaskAreas;
-                if (!_taskAreas.Any(a => string.Equals(a.Id, _currentTaskAreaId, StringComparison.OrdinalIgnoreCase)))
-                    _currentTaskAreaId = _taskAreas.Count > 0 ? _taskAreas[0].Id : DefaultTaskAreaId;
-                MigrateLegacyTodoItemsToGroups();
-                ClampAllTodoItemTextsToMaxLength();
-                UpdateTodoPanelTitleText();
-                RefreshTodoAreaSelector();
-                UpdateTodoPanelVisibility();
-                RenderTodoLists();
-
-                _tabCleanupStaleDays = staleDays;
-                _closedTabsMaxCount = closedTabsMaxCount;
-                _closedTabsRetentionDays = closedTabsRetentionDays;
-                _showBulletHoverTooltips = chkBulletHoverTooltips.IsChecked == true;
-                _saveBulletsAsMarker = cmbSaveBulletsAs.SelectedItem is ComboBoxItem saveBulletItem
-                    && saveBulletItem.Tag is char saveBulletTag
-                    && saveBulletTag == '*'
-                    ? '*'
-                    : '-';
-                _drawingDefaultRectangleWidth = drawingRectWidth;
-                _drawingDefaultRectangleHeight = drawingRectHeight;
-                _drawingDefaultEllipseWidth = drawingEllipseWidth;
-                _drawingDefaultEllipseHeight = drawingEllipseHeight;
-                _drawingDefaultDiamondWidth = drawingDiamondWidth;
-                _drawingDefaultDiamondHeight = drawingDiamondHeight;
-                _drawingShapeSizeSnapThresholdPx = drawingSnapThreshold;
-                _drawingArrowClearanceMarginPx = drawingArrowMargin;
-                _drawingArrowHorizontalLabelAngleDeg = drawingArrowHorizLabelAngle;
-                _drawingPageWidthMm = drawingPageWidth;
-                _drawingPageHeightMm = drawingPageHeight;
-                SaveDrawingDefaultSizes();
-                SaveClosedTabHistory();
-
-                // Apply font to all open editors
-                var family = EditorFont.Resolve(_fontFamily);
-                var weight = FontWeight.FromOpenTypeWeight(_fontWeight);
-                foreach (var doc in _docs.Values)
-                {
-                    doc.Editor.FontFamily = family;
-                    doc.Editor.FontSize = ClampedEditorDisplayFontSize();
-                    doc.Editor.FontWeight = weight;
-                    doc.Editor.TextArea.TextView.Redraw();
-                }
-                ApplyShortcutBindings();
-                ApplyColorThemeToOpenEditors();
-                ApplyFridayFeelingToOpenEditors();
-                ApplyViewRenderingSettings();
-
-                viewPreviewCommitted = true;
-                SaveWindowSettings();
-                dlg.DialogResult = true;
+                doc.Editor.FontFamily = family;
+                doc.Editor.FontSize = ClampedEditorDisplayFontSize();
+                doc.Editor.FontWeight = weight;
+                doc.Editor.TextArea.TextView.Redraw();
             }
-            else
-            {
-                MessageBox.Show($"Auto-save must be >= 5 seconds.\nUptime heartbeat interval must be selected (1, 2, 3, 4, 5, 6, or 10 minutes — each divides evenly into one hour).\nInitial lines must be >= 1.\nFont size must be >= 6.\nVisual wrap column must be {MinVisualLineWrapColumn}-{MaxVisualLineWrapColumn}.\nCloud interval must be 0-50 hours and minutes in 5-minute steps (not 0h 0m).\nColor values must be valid WPF colors (name or #AARRGGBB).\nShortcuts must be valid key gestures.\nTab Cleanup stale days must be 1–3650.\nClosed tabs max count must be {MinClosedTabsMaxCount}–{MaxClosedTabsMaxCount}.\nClosed tab retention days must be {MinClosedTabsRetentionDays}–{MaxClosedTabsRetentionDays}.\nDrawing shape sizes must be {MinDrawingShapeSizePx}–{MaxDrawingShapeSizePx} px.\nDrawing snap threshold must be 2–80 px.\nDrawing arrow margin must be {MinDrawingArrowClearanceMarginPx}–{MaxDrawingArrowClearanceMarginPx} px.\nDrawing arrow label horizontal angle must be {MinDrawingArrowHorizontalLabelAngleDeg}–{MaxDrawingArrowHorizontalLabelAngleDeg} deg.\nBook page width must be {MinDrawingPageMm}–{MaxDrawingPageWidthMm} mm and max height {MinDrawingPageMm}–{MaxDrawingPageHeightMm} mm.",
-                    "Invalid settings", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
+            ApplyShortcutBindings();
+            ApplyColorThemeToOpenEditors();
+            ApplyFridayFeelingToOpenEditors();
+            ApplyViewRenderingSettings();
+            if (_renderSpreadsheet && !originalRenderSpreadsheet)
+                NormalizeSpreadsheetBlocksInOpenDocuments();
+
+            viewPreviewCommitted = true;
+            SaveWindowSettings();
+            dlg.DialogResult = true;
         };
 
         dlg.Closed += (_, _) => _settingsPlainTabsFolderSyncLabel = null;
@@ -2451,6 +2387,9 @@ public partial class MainWindow
             _showLineAssignments = originalShowLineAssignments;
             _showBulletHoverTooltips = originalShowBulletHoverTooltips;
             _showInlineImages = originalShowInlineImages;
+            _showSmileys = originalShowSmileys;
+            _renderStyledTags = originalRenderStyledTags;
+            _renderSpreadsheet = originalRenderSpreadsheet;
             _fancyBulletStyle = originalFancyBulletStyle;
             _externalBrowserForLinks = originalExternalBrowserForLinks;
             SyncExternalBrowserLauncherPreference();

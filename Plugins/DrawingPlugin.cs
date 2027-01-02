@@ -9250,7 +9250,7 @@ internal sealed class ThemeSettingsWindow : Window
                 {
                     Margin = new Thickness(0, 0, 0, 4),
                     ToolTip = "When the arrow line tilts more than this many degrees off horizontal, the label "
-                        + "is drawn upright instead of rotated. 0 = use the angle from Settings → Drawing. "
+                        + "is drawn upright instead of rotated. 0 = use the angle from Settings > Drawing. "
                         + "Only for arrows with automatic text direction.",
                 };
                 sp.Children.Add(ui.HorizontalLabelAngle);

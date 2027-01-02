@@ -34,7 +34,7 @@
 - Rectangles and domains have two more points on each side where arrows can attach. The points of the shape closest to the pointer are shown while you draw an arrow or move one of its ends.
 - Ctrl+C and Ctrl+V copy and paste text while you edit text in a drawing, also between shapes and other programs.
 - New users start with an empty notebook in long-term notes: Main, with the section General and the page First page.
-- The Fredagsparty background is only shown in short-term notes, not in long-term notes or documentation. It is off by default in new installs; turn it on in Settings > Friday.
+- The Fredagsparty background is only shown in short-term notes, not in long-term notes or documentation. It is off by default in new installs; turn it on in Settings > View.
 - If the last saved file is damaged, Noted opens the newest one that can be read and tells you, instead of starting empty. Notes are also written so that a crash or power cut can't leave half a file.
 - The cloud copy includes long-term notes, documentation, closed tabs, standup notes and the editable drawings.
 - Long-term notes, documentation and images follow along when you change the backup folder. The old folder is left as it is.
@@ -43,4 +43,6 @@
 - The Edit menu and the shortcuts work on the page you see in long-term notes and documentation, and no longer on a hidden tab.
 - Tidier menus with clearer names. Task Panel is now in the View menu, which also marks the workspace you are in, and About is under Help.
 - All keyboard shortcuts are listed in Help > Keyboard Shortcuts.
+- Settings has a clearer order and plainer text. Smileys, styled tags and spreadsheets can be turned on and off there too.
+- If a setting is wrong, Noted names it and takes you to it, instead of listing every rule.
 - Fixes for large drawings and for drawings on long-term and documentation pages.
