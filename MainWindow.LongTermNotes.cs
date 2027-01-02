@@ -895,17 +895,6 @@ public partial class MainWindow
         return list;
     }
 
-    private List<(LtPage Page, TabDocument Doc)> GetLongTermOrderedPageDocuments()
-    {
-        if (_ltCurrentNotebook == null)
-            return [];
-
-        var list = new List<(LtPage, TabDocument)>();
-        foreach (var page in EnumerateLtPagesInNotebookOrdered(_ltCurrentNotebook))
-            list.Add((page, GetOrCreateLtPageDocument(page)));
-        return list;
-    }
-
     private static LtSection? FindLtSectionOwningPageInSection(LtSection section, LtPage target)
     {
         foreach (var p in section.Pages)
@@ -936,27 +925,45 @@ public partial class MainWindow
     }
 
     /// <summary>Selects a section or sub-section in the tree (used by Find on structure names).</summary>
-    private void NavigateToLongTermSectionForFind(LtSection section)
+    private void NavigateToLongTermSectionForFind(Notebook notebook, LtSection section)
     {
-        if (_ltCurrentNotebook == null) return;
-
+        ShowLongTermNotebookForFind(notebook);
         FlushActiveLongTermPageText();
         _ltCurrentSection = section;
-        _ltCurrentNotebook.CurrentSectionId = section.Id;
+        notebook.CurrentSectionId = section.Id;
         _ltCurrentPage = FirstPageInSection(section);
-        _ltCurrentNotebook.CurrentPageId = _ltCurrentPage?.Id;
-        MarkLongTermNotebookDirty(_ltCurrentNotebook);
+        notebook.CurrentPageId = _ltCurrentPage?.Id;
+        MarkLongTermNotebookDirty(notebook);
         RefreshLtSectionsTree();
         RefreshLtPagesTree();
         ShowActiveLongTermPageEditor();
     }
 
-    private List<(string Label, Action Jump)> CollectLongTermStructuralNameFindJumps(string needle,
-        StringComparison comparison, bool wholeWord)
+    /// <summary>Opens the notebook if another one is open.</summary>
+    private void ShowLongTermNotebookForFind(Notebook notebook)
+    {
+        if (ReferenceEquals(_ltCurrentNotebook, notebook)) return;
+
+        FlushActiveLongTermPageText();
+        _ltCurrentNotebook = notebook;
+        _ltIndex.CurrentId = notebook.Id;
+        MarkLongTermIndexDirty();
+        RefreshLtNotebookCombo();
+    }
+
+    /// <param name="includeNotebookName">Match the notebook's own name too, and start each label with it.</param>
+    private List<(string Label, Action Jump)> CollectLongTermStructuralNameFindJumps(Notebook notebook,
+        bool includeNotebookName, string needle, StringComparison comparison, bool wholeWord)
     {
         var list = new List<(string Label, Action Jump)>();
-        if (_ltCurrentNotebook == null)
-            return list;
+        if (includeNotebookName && NeedleMatchesInNamedText(notebook.Name, needle, comparison, wholeWord))
+        {
+            list.Add(($"{notebook.Name} (notebook name)", () =>
+            {
+                ShowLongTermNotebookForFind(notebook);
+                RefreshLongTermView();
+            }));
+        }
 
         void WalkPage(LtPage page, List<string> crumbs, bool isSubPage)
         {
@@ -965,7 +972,7 @@ public partial class MainWindow
             {
                 var p = page;
                 var label = string.Join(" › ", crumbs) + (isSubPage ? " (sub-page name)" : " (page name)");
-                list.Add((label, () => NavigateToLongTermPageForFind(p)));
+                list.Add((label, () => NavigateToLongTermPageForFind(notebook, p)));
             }
 
             foreach (var sp in page.SubPages)
@@ -980,7 +987,7 @@ public partial class MainWindow
             {
                 var s = section;
                 var kind = isSubSection ? "sub-section name" : "section name";
-                list.Add(($"{string.Join(" › ", crumbs)} ({kind})", () => NavigateToLongTermSectionForFind(s)));
+                list.Add(($"{string.Join(" › ", crumbs)} ({kind})", () => NavigateToLongTermSectionForFind(notebook, s)));
             }
 
             foreach (var sub in section.SubSections)
@@ -992,26 +999,25 @@ public partial class MainWindow
             crumbs.RemoveAt(crumbs.Count - 1);
         }
 
-        foreach (var section in _ltCurrentNotebook.Sections)
-            WalkSection(section, [], isSubSection: false);
+        foreach (var section in notebook.Sections)
+            WalkSection(section, includeNotebookName ? [notebook.Name] : [], isSubSection: false);
 
         return list;
     }
 
     /// <summary>Selects the section/pages tree for this page and shows its editor (used by Find across pages).</summary>
-    private void NavigateToLongTermPageForFind(LtPage targetPage)
+    private void NavigateToLongTermPageForFind(Notebook notebook, LtPage targetPage)
     {
-        if (_ltCurrentNotebook == null) return;
-
-        FlushActiveLongTermPageText();
-        var section = FindLtSectionOwningPage(_ltCurrentNotebook, targetPage);
+        var section = FindLtSectionOwningPage(notebook, targetPage);
         if (section == null) return;
 
+        ShowLongTermNotebookForFind(notebook);
+        FlushActiveLongTermPageText();
         _ltCurrentSection = section;
         _ltCurrentPage = targetPage;
-        _ltCurrentNotebook.CurrentSectionId = section.Id;
-        _ltCurrentNotebook.CurrentPageId = targetPage.Id;
-        MarkLongTermNotebookDirty(_ltCurrentNotebook);
+        notebook.CurrentSectionId = section.Id;
+        notebook.CurrentPageId = targetPage.Id;
+        MarkLongTermNotebookDirty(notebook);
         RefreshLtSectionsTree();
         RefreshLtPagesTree();
         ShowActiveLongTermPageEditor();

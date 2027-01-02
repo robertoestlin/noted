@@ -2208,18 +2208,8 @@ public partial class MainWindow
             return;
         }
 
-        if (_appMode == AppMode.Documentation
-            && (Keyboard.Modifiers & ModifierKeys.Control) != 0
-            && (key == Key.F || key == Key.H))
-        {
-            OpenDocumentationFindDialog();
-            e.Handled = true;
-            return;
-        }
-
-        // Short-Term: Find must work when the task panel (or other chrome) has focus — editors handle via PreviewKeyDown too.
-        if (_appMode == AppMode.ShortTerm
-            && (Keyboard.Modifiers & ModifierKeys.Control) != 0
+        // Find must work when a list, the task panel or other chrome has focus, not only in an editor.
+        if ((Keyboard.Modifiers & ModifierKeys.Control) != 0
             && (key == Key.F || key == Key.H))
         {
             ShowFindReplaceDialog();

@@ -4729,10 +4729,7 @@ public partial class MainWindow : Window
         if ((Keyboard.Modifiers & ModifierKeys.Control) != 0
             && (e.Key == Key.F || e.Key == Key.H))
         {
-            if (_appMode == AppMode.LongTerm && IsLongTermPageDocument(doc))
-                ShowFindReplaceDialog(explicitDoc: doc, findOnly: true, longTermNotebookScope: true);
-            else
-                ShowFindReplaceDialog();
+            ShowFindReplaceDialog();
             e.Handled = true;
             return;
         }
@@ -6043,6 +6040,8 @@ public partial class MainWindow : Window
         if (start < 0 || length <= 0 || start + length > editor.Document.TextLength)
             return false;
 
+        // An editor that has just been shown can't scroll before it has been laid out.
+        editor.UpdateLayout();
         editor.Select(start, length);
         editor.TextArea.Caret.Offset = start + length;
         var line = editor.Document.GetLineByOffset(start);
@@ -6051,23 +6050,19 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private void ShowFindReplaceDialog(
-        TabDocument? explicitDoc = null,
-        bool findOnly = false,
-        bool longTermNotebookScope = false,
-        bool documentationPackageScope = false)
+    /// <summary>Searches the workspace that is shown, and the others when the user asks for it.</summary>
+    private void ShowFindReplaceDialog()
     {
-        var doc = explicitDoc ?? CurrentDoc();
-        if (doc == null)
-            return;
+        // Jumping to a match can show another tab, page or workspace, so always ask for the editor on screen.
+        TextEditor ShownEditor() => GetShownDocumentForFind().Editor;
 
-        var editor = doc.Editor;
+        bool findOnly = _appMode != AppMode.ShortTerm;
         const double compactFindDialogWidth = 520;
         const double expandedFindDialogWidth = 760;
-        const double compactFindDialogHeight = 340;
-        const double compactFindOnlyDialogHeight = 280;
-        const double expandedFindDialogHeight = 470;
-        const double expandedFindOnlyDialogHeight = 410;
+        const double compactFindDialogHeight = 366;
+        const double compactFindOnlyDialogHeight = 306;
+        const double expandedFindDialogHeight = 496;
+        const double expandedFindOnlyDialogHeight = 436;
 
         var dlg = new Window
         {
@@ -6095,8 +6090,9 @@ public partial class MainWindow : Window
         root.Children.Add(lblFind);
 
         var txtFind = new TextBox { Margin = new Thickness(0, 0, 0, 8) };
-        if (!string.IsNullOrEmpty(editor.SelectedText))
-            txtFind.Text = editor.SelectedText;
+        var initialSelection = ShownEditor().SelectedText;
+        if (!string.IsNullOrEmpty(initialSelection))
+            txtFind.Text = initialSelection;
         Grid.SetRow(txtFind, 0);
         Grid.SetColumn(txtFind, 1);
         root.Children.Add(txtFind);
@@ -6116,21 +6112,28 @@ public partial class MainWindow : Window
             txtReplace.Visibility = Visibility.Collapsed;
         }
 
-        var optionsPanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        var matchPanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
         var chkMatchCase = new CheckBox { Content = "Match case", Margin = new Thickness(0, 0, 16, 0) };
         var chkWholeWord = new CheckBox { Content = "Whole word" };
-        var chkAllTabs = new CheckBox
+        matchPanel.Children.Add(chkMatchCase);
+        matchPanel.Children.Add(chkWholeWord);
+
+        var scopePanel = new StackPanel
         {
-            Content = longTermNotebookScope
-                ? "Find in all pages"
-                : documentationPackageScope
-                    ? "Find in all notebooks"
-                    : "Find in all tabs",
-            Margin = new Thickness(16, 0, 0, 0)
+            Orientation = Orientation.Horizontal,
+            Margin = new Thickness(0, 0, 0, 8),
+            ToolTip = "Press Ctrl+E to change where to search"
         };
-        optionsPanel.Children.Add(chkMatchCase);
-        optionsPanel.Children.Add(chkWholeWord);
-        optionsPanel.Children.Add(chkAllTabs);
+        var rbCurrent = new RadioButton { IsChecked = true, Margin = new Thickness(0, 0, 16, 0) };
+        var rbWorkspace = new RadioButton { Margin = new Thickness(0, 0, 16, 0) };
+        var rbAllWorkspaces = new RadioButton { Content = "All workspaces" };
+        scopePanel.Children.Add(rbCurrent);
+        scopePanel.Children.Add(rbWorkspace);
+        scopePanel.Children.Add(rbAllWorkspaces);
+
+        var optionsPanel = new StackPanel();
+        optionsPanel.Children.Add(matchPanel);
+        optionsPanel.Children.Add(scopePanel);
         Grid.SetRow(optionsPanel, 2);
         Grid.SetColumn(optionsPanel, 1);
         root.Children.Add(optionsPanel);
@@ -6154,8 +6157,7 @@ public partial class MainWindow : Window
             Content = tabMatchesPanel,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            MinHeight = 62,
-            MaxHeight = 180
+            MinHeight = 62
         };
         var tabMatchesBorder = new Border
         {
@@ -6191,63 +6193,37 @@ public partial class MainWindow : Window
 
         var unifiedAllScopeFindSteps = new List<Action>();
         var unifiedAllScopeFindCursor = -1;
+        Border? selectedResultRow = null;
+        // Searching everything on each key press would make typing slow.
+        var refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
 
         StringComparison GetComparison()
             => chkMatchCase.IsChecked == true ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
 
-        bool JumpToMatch(TabItem tab, int foundOffset, int length)
+        FindScope GetScope()
+            => rbAllWorkspaces.IsChecked == true ? FindScope.AllWorkspaces
+                : rbWorkspace.IsChecked == true ? FindScope.Workspace
+                : FindScope.Current;
+
+        // Replacing is for short-term notes, and never in a workspace the user may not be looking at.
+        bool CanReplace() => !findOnly && _appMode == AppMode.ShortTerm && GetScope() != FindScope.AllWorkspaces;
+
+        void UpdateForShownWorkspace()
         {
-            if (!_docs.TryGetValue(tab, out var foundDoc))
-                return false;
-
-            MainTabControl.SelectedItem = tab;
-            if (!SelectMatchInEditor(foundDoc.Editor, foundOffset, length))
-                return false;
-
-            status.Text = $"Match found in \"{foundDoc.DisplayHeader}\".";
-            return true;
-        }
-
-        bool JumpToShortTermTabNameMatch(TabItem tab)
-        {
-            if (!_docs.TryGetValue(tab, out var foundDoc))
-                return false;
-
-            MainTabControl.SelectedItem = tab;
-            foundDoc.Editor.Focus();
-            foundDoc.Editor.TextArea.ClearSelection();
-            foundDoc.Editor.TextArea.Caret.Offset = 0;
-            status.Text = $"Tab name match: \"{foundDoc.DisplayHeader}\".";
-            return true;
-        }
-
-        bool JumpToLongTermMatch(LtPage page, int foundOffset, int length)
-        {
-            NavigateToLongTermPageForFind(page);
-            if (!_ltPageDocs.TryGetValue(page.Id, out var foundDoc))
-                return false;
-            if (!SelectMatchInEditor(foundDoc.Editor, foundOffset, length))
-                return false;
-
-            status.Text = $"Match found in \"{foundDoc.DisplayHeader}\".";
-            return true;
-        }
-
-        bool JumpToDocumentationMatch(DocPackage pkg, DocNode node, int foundOffset, int length)
-        {
-            NavigateToDocumentationNodeForFind(pkg, node);
-            if (node.Kind is DocNodeKind.Page or DocNodeKind.SubPage
-                && _docNodeDocs.TryGetValue(node.Id, out var foundDoc))
+            rbCurrent.Content = _appMode == AppMode.ShortTerm ? "Current tab" : "Current page";
+            rbWorkspace.Content = _appMode switch
             {
-                if (!SelectMatchInEditor(foundDoc.Editor, foundOffset, length))
-                    return false;
+                AppMode.LongTerm => "All pages",
+                AppMode.Documentation => "All notebooks",
+                _ => "All tabs"
+            };
+            btnReplace.IsEnabled = btnReplaceAll.IsEnabled = CanReplace();
+        }
 
-                status.Text = $"Match found in \"{FormatDocumentationFindLocation(pkg, foundDoc)}\".";
-                return true;
-            }
-
-            status.Text = $"Match open (no page editor). \"{pkg.Name} › {FormatDocNodeHeader(node)}\".";
-            return true;
+        void JumpToMatch(FindPage page, string location, int foundOffset, int length)
+        {
+            if (SelectMatchInEditor(page.Open(), foundOffset, length))
+                status.Text = $"Match found in \"{location}\".";
         }
 
         List<int> GetMatchOffsets(string text, string findText, StringComparison comparison, bool wholeWord)
@@ -6310,25 +6286,72 @@ public partial class MainWindow : Window
             };
 
             row.MouseEnter += (_, _) => row.Background = ThemeBrushes.AliceBlue;
-            row.MouseLeave += (_, _) => row.Background = ThemeBrushes.White;
+            row.MouseLeave += (_, _) =>
+                row.Background = ReferenceEquals(row, selectedResultRow) ? ThemeBrushes.AliceBlue : ThemeBrushes.White;
             row.MouseLeftButtonUp += (_, _) => onClick();
             return row;
         }
 
+        void SelectResultRow(int index)
+        {
+            if (selectedResultRow != null)
+            {
+                selectedResultRow.Background = ThemeBrushes.White;
+                selectedResultRow.BorderBrush = ThemeBrushes.Gainsboro;
+            }
+
+            unifiedAllScopeFindCursor = index;
+            selectedResultRow = (Border)tabMatchesPanel.Children[index];
+            selectedResultRow.Background = ThemeBrushes.AliceBlue;
+            selectedResultRow.BorderBrush = SystemColors.HighlightBrush;
+            // Only the start of the row, so that a long line doesn't scroll the list sideways.
+            selectedResultRow.BringIntoView(new Rect(0, 0, 1, selectedResultRow.ActualHeight));
+        }
+
+        void OpenResult(int index)
+        {
+            SelectResultRow(index);
+            unifiedAllScopeFindSteps[index].Invoke();
+        }
+
+        void MoveToResult(int step)
+        {
+            if (refreshTimer.IsEnabled)
+                RefreshTabMatchButtons();
+
+            int count = unifiedAllScopeFindSteps.Count;
+            if (count == 0)
+                return;
+
+            OpenResult(unifiedAllScopeFindCursor < 0
+                ? step > 0 ? 0 : count - 1
+                : (unifiedAllScopeFindCursor + step + count) % count);
+        }
+
         void AddUnifiedFindResultRow(TextBlock content, Action onClick)
         {
-            unifiedAllScopeFindSteps.Add(onClick);
-            tabMatchesPanel.Children.Add(CreateResultRow(content, onClick));
+            void Open()
+            {
+                onClick();
+                UpdateForShownWorkspace();
+            }
+
+            int index = unifiedAllScopeFindSteps.Count;
+            unifiedAllScopeFindSteps.Add(Open);
+            tabMatchesPanel.Children.Add(CreateResultRow(content, () => OpenResult(index)));
         }
 
         void RefreshTabMatchButtons()
         {
+            refreshTimer.Stop();
             tabMatchesPanel.Children.Clear();
             unifiedAllScopeFindSteps.Clear();
             unifiedAllScopeFindCursor = -1;
+            selectedResultRow = null;
 
             var needle = txtFind.Text ?? string.Empty;
-            if (chkAllTabs.IsChecked != true || string.IsNullOrEmpty(needle))
+            var scope = GetScope();
+            if (scope == FindScope.Current || string.IsNullOrEmpty(needle))
             {
                 tabMatchesBorder.Visibility = Visibility.Collapsed;
                 return;
@@ -6338,270 +6361,102 @@ public partial class MainWindow : Window
             bool wholeWord = chkWholeWord.IsChecked == true;
             bool supportsLinePreview = !needle.Contains('\n') && !needle.Contains('\r');
 
-            if (longTermNotebookScope)
+            if (scope == FindScope.AllWorkspaces)
             {
-                foreach (var (label, jump) in CollectLongTermStructuralNameFindJumps(needle, comparison, wholeWord))
+                foreach (var mode in AllAppModes)
                 {
-                    var nameRow = new TextBlock { TextWrapping = TextWrapping.NoWrap };
-                    nameRow.Inlines.Add(new Run(label)
-                    {
-                        Foreground = ThemeBrushes.DimGray,
-                        FontWeight = FontWeights.SemiBold
-                    });
-                    AddUnifiedFindResultRow(nameRow, jump);
+                    EnsureWorkspaceBuilt(mode);
+                    AddWorkspaceMatches(mode, showWorkspace: true);
                 }
-
-                var ltMatches =
-                    new List<(LtPage Page, TabDocument Doc, int Count, int FirstOffset, List<(int LineNumber,
-                        string Text, int FirstOffset)> Lines)>();
-                foreach (var (page, tabDoc) in GetLongTermOrderedPageDocuments())
-                {
-                    var offsets = GetMatchOffsets(tabDoc.Editor.Text, needle, comparison, wholeWord);
-                    if (offsets.Count == 0)
-                        continue;
-
-                    var lineMatches = new List<(int LineNumber, string Text, int FirstOffset)>();
-                    var addedLines = new HashSet<int>();
-                    if (supportsLinePreview)
-                    {
-                        var document = tabDoc.Editor.Document;
-                        foreach (var offset in offsets)
-                        {
-                            var line = document.GetLineByOffset(offset);
-                            if (!addedLines.Add(line.LineNumber))
-                                continue;
-
-                            string lineText = document.GetText(line).TrimEnd('\r', '\n');
-                            lineMatches.Add((line.LineNumber, lineText, offset));
-                        }
-                    }
-
-                    ltMatches.Add((page, tabDoc, offsets.Count, offsets[0], lineMatches));
-                }
-
-                if (ltMatches.Count == 0 && unifiedAllScopeFindSteps.Count == 0)
-                {
-                    tabMatchesBorder.Visibility = Visibility.Collapsed;
-                    return;
-                }
-
-                tabMatchesBorder.Visibility = Visibility.Visible;
-                foreach (var item in ltMatches)
-                {
-                    var targetPage = item.Page;
-                    var targetDoc = item.Doc;
-                    if (item.Lines.Count == 0)
-                    {
-                        var fallbackText = new TextBlock { TextWrapping = TextWrapping.NoWrap };
-                        fallbackText.Inlines.Add(new Run($"{targetDoc.DisplayHeader} ({item.Count}): ")
-                        {
-                            Foreground = ThemeBrushes.DimGray,
-                            FontWeight = FontWeights.SemiBold
-                        });
-                        fallbackText.Inlines.Add(new Run("jump to first match"));
-                        AddUnifiedFindResultRow(fallbackText,
-                            () => JumpToLongTermMatch(targetPage, item.FirstOffset, needle.Length));
-                        continue;
-                    }
-
-                    foreach (var line in item.Lines)
-                    {
-                        var lineText = new TextBlock { TextWrapping = TextWrapping.NoWrap };
-                        lineText.Inlines.Add(new Run($"{targetDoc.DisplayHeader} ({item.Count}) - {line.LineNumber}: ")
-                        {
-                            Foreground = ThemeBrushes.DimGray
-                        });
-                        AppendHighlightedLineRuns(lineText.Inlines, line.Text, needle, comparison, wholeWord);
-                        int lineOffset = line.FirstOffset;
-                        AddUnifiedFindResultRow(lineText,
-                            () => JumpToLongTermMatch(targetPage, lineOffset, needle.Length));
-                    }
-                }
-
-                if (!supportsLinePreview)
-                    status.Text = "Line previews are shown only for single-line find text.";
-                return;
+            }
+            else
+            {
+                AddWorkspaceMatches(_appMode, showWorkspace: false);
             }
 
-            if (documentationPackageScope)
-            {
-                foreach (var (label, jump) in CollectDocumentationStructuralNameFindJumps(needle, comparison,
-                             wholeWord))
-                {
-                    var nameRow = new TextBlock { TextWrapping = TextWrapping.NoWrap };
-                    nameRow.Inlines.Add(new Run(label)
-                    {
-                        Foreground = ThemeBrushes.DimGray,
-                        FontWeight = FontWeights.SemiBold
-                    });
-                    AddUnifiedFindResultRow(nameRow, jump);
-                }
-
-                var docMatches =
-                    new List<(DocPackage Pkg, DocNode Node, TabDocument Doc, int Count, int FirstOffset,
-                        List<(int LineNumber, string Text, int FirstOffset)> Lines)>();
-                foreach (var (pkg, node, tabDoc) in GetAllDocumentationNotebookPageDocumentsOrdered())
-                {
-                    var offsets = GetMatchOffsets(tabDoc.Editor.Text, needle, comparison, wholeWord);
-                    if (offsets.Count == 0)
-                        continue;
-
-                    var lineMatches = new List<(int LineNumber, string Text, int FirstOffset)>();
-                    var addedLines = new HashSet<int>();
-                    if (supportsLinePreview)
-                    {
-                        var document = tabDoc.Editor.Document;
-                        foreach (var offset in offsets)
-                        {
-                            var line = document.GetLineByOffset(offset);
-                            if (!addedLines.Add(line.LineNumber))
-                                continue;
-
-                            string lineText = document.GetText(line).TrimEnd('\r', '\n');
-                            lineMatches.Add((line.LineNumber, lineText, offset));
-                        }
-                    }
-
-                    docMatches.Add((pkg, node, tabDoc, offsets.Count, offsets[0], lineMatches));
-                }
-
-                if (docMatches.Count == 0 && unifiedAllScopeFindSteps.Count == 0)
-                {
-                    tabMatchesBorder.Visibility = Visibility.Collapsed;
-                    return;
-                }
-
-                tabMatchesBorder.Visibility = Visibility.Visible;
-                foreach (var item in docMatches)
-                {
-                    var targetPkg = item.Pkg;
-                    var targetNode = item.Node;
-                    var targetDoc = item.Doc;
-                    var header = FormatDocumentationFindLocation(targetPkg, targetDoc);
-                    if (item.Lines.Count == 0)
-                    {
-                        var fallbackText = new TextBlock { TextWrapping = TextWrapping.NoWrap };
-                        fallbackText.Inlines.Add(new Run($"{header} ({item.Count}): ")
-                        {
-                            Foreground = ThemeBrushes.DimGray,
-                            FontWeight = FontWeights.SemiBold
-                        });
-                        fallbackText.Inlines.Add(new Run("jump to first match"));
-                        AddUnifiedFindResultRow(fallbackText,
-                            () => JumpToDocumentationMatch(targetPkg, targetNode, item.FirstOffset,
-                                needle.Length));
-                        continue;
-                    }
-
-                    foreach (var line in item.Lines)
-                    {
-                        var lineText = new TextBlock { TextWrapping = TextWrapping.NoWrap };
-                        lineText.Inlines.Add(new Run($"{header} ({item.Count}) - {line.LineNumber}: ")
-                        {
-                            Foreground = ThemeBrushes.DimGray
-                        });
-                        AppendHighlightedLineRuns(lineText.Inlines, line.Text, needle, comparison, wholeWord);
-                        int lineOffset = line.FirstOffset;
-                        AddUnifiedFindResultRow(lineText,
-                            () => JumpToDocumentationMatch(targetPkg, targetNode, lineOffset, needle.Length));
-                    }
-                }
-
-                if (!supportsLinePreview)
-                    status.Text = "Line previews are shown only for single-line find text.";
-                return;
-            }
-
-            foreach (var tab in MainTabControl.Items.OfType<TabItem>())
-            {
-                if (!_docs.TryGetValue(tab, out var tabDocForName))
-                    continue;
-
-                if (!NeedleMatchesInNamedText(tabDocForName.DisplayHeader ?? string.Empty, needle, comparison,
-                        wholeWord))
-                    continue;
-
-                var tTab = tab;
-                var nameRow = new TextBlock { TextWrapping = TextWrapping.NoWrap };
-                nameRow.Inlines.Add(new Run($"{tabDocForName.DisplayHeader}: tab title (name)")
-                {
-                    Foreground = ThemeBrushes.DimGray,
-                    FontWeight = FontWeights.SemiBold
-                });
-                AddUnifiedFindResultRow(nameRow, () => JumpToShortTermTabNameMatch(tTab));
-            }
-
-            var matches =
-                new List<(TabItem Tab, TabDocument Doc, int Count, int FirstOffset, List<(int LineNumber, string Text,
-                    int FirstOffset)> Lines)>();
-            foreach (var tab in MainTabControl.Items.OfType<TabItem>())
-            {
-                if (!_docs.TryGetValue(tab, out var tabDoc))
-                    continue;
-
-                var offsets = GetMatchOffsets(tabDoc.Editor.Text, needle, comparison, wholeWord);
-                if (offsets.Count == 0)
-                    continue;
-
-                var lineMatches = new List<(int LineNumber, string Text, int FirstOffset)>();
-                var addedLines = new HashSet<int>();
-                if (supportsLinePreview)
-                {
-                    var document = tabDoc.Editor.Document;
-                    foreach (var offset in offsets)
-                    {
-                        var line = document.GetLineByOffset(offset);
-                        if (!addedLines.Add(line.LineNumber))
-                            continue;
-
-                        string lineText = document.GetText(line).TrimEnd('\r', '\n');
-                        lineMatches.Add((line.LineNumber, lineText, offset));
-                    }
-                }
-
-                matches.Add((tab, tabDoc, offsets.Count, offsets[0], lineMatches));
-            }
-
-            if (matches.Count == 0 && unifiedAllScopeFindSteps.Count == 0)
+            if (unifiedAllScopeFindSteps.Count == 0)
             {
                 tabMatchesBorder.Visibility = Visibility.Collapsed;
                 return;
             }
 
             tabMatchesBorder.Visibility = Visibility.Visible;
-            foreach (var item in matches)
+            if (!supportsLinePreview)
+                status.Text = "Line previews are shown only for single-line find text.";
+
+            void AddWorkspaceMatches(AppMode mode, bool showWorkspace)
             {
-                var targetTab = item.Tab;
-                var targetDoc = item.Doc;
-                if (item.Lines.Count == 0)
+                var workspacePrefix = showWorkspace ? $"{AppModeName(mode)} › " : string.Empty;
+
+                TextBlock CreateRowText()
                 {
-                    var fallbackText = new TextBlock { TextWrapping = TextWrapping.NoWrap };
-                    fallbackText.Inlines.Add(new Run($"{targetDoc.DisplayHeader} ({item.Count}): ")
+                    var rowText = new TextBlock { TextWrapping = TextWrapping.NoWrap };
+                    if (showWorkspace)
+                    {
+                        rowText.Inlines.Add(new Run(workspacePrefix)
+                        {
+                            Foreground = ThemeBrushes.DimGray,
+                            FontWeight = FontWeights.SemiBold
+                        });
+                    }
+                    return rowText;
+                }
+
+                foreach (var name in GetFindNames(mode, showWorkspace, needle, comparison, wholeWord))
+                {
+                    var nameRow = CreateRowText();
+                    nameRow.Inlines.Add(new Run(name.Label)
                     {
                         Foreground = ThemeBrushes.DimGray,
                         FontWeight = FontWeights.SemiBold
                     });
-                    fallbackText.Inlines.Add(new Run("jump to first match"));
-                    AddUnifiedFindResultRow(fallbackText,
-                        () => JumpToMatch(targetTab, item.FirstOffset, needle.Length));
-                    continue;
+                    AddUnifiedFindResultRow(nameRow, () =>
+                    {
+                        name.Open();
+                        status.Text = $"Found {workspacePrefix}{name.Label}.";
+                    });
                 }
 
-                foreach (var line in item.Lines)
+                foreach (var page in GetFindPages(mode, showWorkspace))
                 {
-                    var lineText = new TextBlock { TextWrapping = TextWrapping.NoWrap };
-                    lineText.Inlines.Add(new Run($"{targetDoc.DisplayHeader} ({item.Count}) - {line.LineNumber}: ")
+                    var offsets = GetMatchOffsets(page.Text, needle, comparison, wholeWord);
+                    if (offsets.Count == 0)
+                        continue;
+
+                    var location = workspacePrefix + page.Header;
+                    if (!supportsLinePreview)
                     {
-                        Foreground = ThemeBrushes.DimGray
-                    });
-                    AppendHighlightedLineRuns(lineText.Inlines, line.Text, needle, comparison, wholeWord);
-                    int lineOffset = line.FirstOffset;
-                    AddUnifiedFindResultRow(lineText, () => JumpToMatch(targetTab, lineOffset, needle.Length));
+                        var fallbackText = CreateRowText();
+                        fallbackText.Inlines.Add(new Run($"{page.Header} ({offsets.Count}): ")
+                        {
+                            Foreground = ThemeBrushes.DimGray,
+                            FontWeight = FontWeights.SemiBold
+                        });
+                        fallbackText.Inlines.Add(new Run("jump to first match"));
+                        AddUnifiedFindResultRow(fallbackText,
+                            () => JumpToMatch(page, location, offsets[0], needle.Length));
+                        continue;
+                    }
+
+                    var document = new TextDocument(page.Text);
+                    var addedLines = new HashSet<int>();
+                    foreach (var offset in offsets)
+                    {
+                        var line = document.GetLineByOffset(offset);
+                        if (!addedLines.Add(line.LineNumber))
+                            continue;
+
+                        var lineText = CreateRowText();
+                        lineText.Inlines.Add(new Run($"{page.Header} ({offsets.Count}) - {line.LineNumber}: ")
+                        {
+                            Foreground = ThemeBrushes.DimGray
+                        });
+                        AppendHighlightedLineRuns(lineText.Inlines, document.GetText(line), needle, comparison, wholeWord);
+                        AddUnifiedFindResultRow(lineText,
+                            () => JumpToMatch(page, location, offset, needle.Length));
+                    }
                 }
             }
-
-            if (!supportsLinePreview)
-                status.Text = "Line previews are shown only for single-line find text.";
         }
 
         bool FindNext(bool wrap)
@@ -6615,8 +6470,9 @@ public partial class MainWindow : Window
 
             var comparison = GetComparison();
             bool wholeWord = chkWholeWord.IsChecked == true;
-            if (chkAllTabs.IsChecked != true)
+            if (GetScope() == FindScope.Current)
             {
+                var editor = ShownEditor();
                 var text = editor.Text;
                 int start = editor.SelectionStart + editor.SelectionLength;
 
@@ -6638,6 +6494,9 @@ public partial class MainWindow : Window
                 return false;
             }
 
+            if (refreshTimer.IsEnabled)
+                RefreshTabMatchButtons();
+
             if (unifiedAllScopeFindSteps.Count == 0)
             {
                 status.Text = "No matches.";
@@ -6657,12 +6516,13 @@ public partial class MainWindow : Window
                 unifiedAllScopeFindCursor = 0;
             }
 
-            unifiedAllScopeFindSteps[unifiedAllScopeFindCursor].Invoke();
+            OpenResult(unifiedAllScopeFindCursor);
             return true;
         }
 
         bool SelectionMatchesFindText()
         {
+            var editor = ShownEditor();
             var needle = txtFind.Text ?? string.Empty;
             if (string.IsNullOrEmpty(needle) || editor.SelectionLength != needle.Length)
                 return false;
@@ -6679,22 +6539,38 @@ public partial class MainWindow : Window
 
         void ReplaceCurrentSelection()
         {
-            if (!SelectionMatchesFindText())
-            {
-                if (!FindNext(wrap: true))
-                    return;
-            }
+            if (!CanReplace())
+                return;
 
+            // A match can also be a tab name, which has no text to replace.
+            if (!SelectionMatchesFindText() && (!FindNext(wrap: true) || !SelectionMatchesFindText()))
+                return;
+
+            var editor = ShownEditor();
+            var replacement = txtReplace.Text ?? string.Empty;
             int start = editor.SelectionStart;
-            int length = editor.SelectionLength;
-            editor.Document.Replace(start, length, txtReplace.Text ?? string.Empty);
-            editor.Select(start, (txtReplace.Text ?? string.Empty).Length);
-            editor.TextArea.Caret.Offset = start + (txtReplace.Text ?? string.Empty).Length;
+            editor.Document.Replace(start, editor.SelectionLength, replacement);
+            editor.Select(start, replacement.Length);
+            editor.TextArea.Caret.Offset = start + replacement.Length;
+
+            // The matches after this one have moved. Stay on the same row if it now holds the next match.
+            int previousCursor = unifiedAllScopeFindCursor;
+            int previousCount = unifiedAllScopeFindSteps.Count;
+            RefreshTabMatchButtons();
+            bool rowIsGone = unifiedAllScopeFindSteps.Count < previousCount;
+            unifiedAllScopeFindCursor = Math.Clamp(rowIsGone ? previousCursor - 1 : previousCursor, -1,
+                unifiedAllScopeFindSteps.Count - 1);
+            if (!rowIsGone && unifiedAllScopeFindCursor >= 0)
+                SelectResultRow(unifiedAllScopeFindCursor);
             status.Text = "Replaced current match.";
         }
 
         void ReplaceAll()
         {
+            if (!CanReplace())
+                return;
+
+            var editor = ShownEditor();
             var needle = txtFind.Text ?? string.Empty;
             if (string.IsNullOrEmpty(needle))
             {
@@ -6728,6 +6604,7 @@ public partial class MainWindow : Window
 
             builder.Append(source, cursor, source.Length - cursor);
             editor.Text = builder.ToString();
+            RefreshTabMatchButtons();
             status.Text = $"Replaced {count} occurrence(s).";
             editor.Focus();
         }
@@ -6739,23 +6616,60 @@ public partial class MainWindow : Window
             btnReplaceAll.Click += (_, _) => ReplaceAll();
         }
 
-        chkAllTabs.Checked += (_, _) =>
+        void OnScopeChanged()
         {
-            dlg.Width = expandedFindDialogWidth;
-            dlg.Height = findOnly ? expandedFindOnlyDialogHeight : expandedFindDialogHeight;
+            bool expanded = GetScope() != FindScope.Current;
+            dlg.Width = expanded ? expandedFindDialogWidth : compactFindDialogWidth;
+            dlg.Height = (expanded, findOnly) switch
+            {
+                (true, true) => expandedFindOnlyDialogHeight,
+                (true, false) => expandedFindDialogHeight,
+                (false, true) => compactFindOnlyDialogHeight,
+                _ => compactFindDialogHeight
+            };
+            UpdateForShownWorkspace();
             RefreshTabMatchButtons();
-        };
-        chkAllTabs.Unchecked += (_, _) =>
+        }
+
+        rbCurrent.Checked += (_, _) => OnScopeChanged();
+        rbWorkspace.Checked += (_, _) => OnScopeChanged();
+        rbAllWorkspaces.Checked += (_, _) => OnScopeChanged();
+        dlg.PreviewKeyDown += (_, e) =>
         {
-            dlg.Width = compactFindDialogWidth;
-            dlg.Height = findOnly ? compactFindOnlyDialogHeight : compactFindDialogHeight;
-            RefreshTabMatchButtons();
+            if (e.Key is Key.Up or Key.Down && Keyboard.Modifiers == ModifierKeys.None
+                && GetScope() != FindScope.Current)
+            {
+                MoveToResult(e.Key == Key.Down ? 1 : -1);
+                e.Handled = true;
+                return;
+            }
+
+            // Only Ctrl: AltGr+E, which types a euro sign, counts as Ctrl+Alt+E.
+            if (e.Key != Key.E || Keyboard.Modifiers != ModifierKeys.Control)
+                return;
+
+            var next = GetScope() switch
+            {
+                FindScope.Current => rbWorkspace,
+                FindScope.Workspace => rbAllWorkspaces,
+                _ => rbCurrent
+            };
+            next.IsChecked = true;
+            e.Handled = true;
         };
         chkMatchCase.Checked += (_, _) => RefreshTabMatchButtons();
         chkMatchCase.Unchecked += (_, _) => RefreshTabMatchButtons();
         chkWholeWord.Checked += (_, _) => RefreshTabMatchButtons();
         chkWholeWord.Unchecked += (_, _) => RefreshTabMatchButtons();
-        txtFind.TextChanged += (_, _) => RefreshTabMatchButtons();
+        refreshTimer.Tick += (_, _) => RefreshTabMatchButtons();
+        txtFind.TextChanged += (_, _) =>
+        {
+            refreshTimer.Stop();
+            if (GetScope() == FindScope.AllWorkspaces)
+                refreshTimer.Start();
+            else
+                RefreshTabMatchButtons();
+        };
         txtFind.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter)
@@ -6765,7 +6679,9 @@ public partial class MainWindow : Window
             }
         };
 
+        UpdateForShownWorkspace();
         dlg.Content = root;
+        dlg.Closed += (_, _) => refreshTimer.Stop();
         dlg.Loaded += (_, _) =>
         {
             txtFind.Focus();
@@ -8759,24 +8675,7 @@ public partial class MainWindow : Window
 
         ExecuteEditorPaste(doc);
     }
-    private void MenuFindReplace_Click(object sender, RoutedEventArgs e)
-    {
-        if (_appMode == AppMode.LongTerm)
-        {
-            var ltDoc = GetActiveLongTermTabDocument();
-            if (ltDoc != null)
-                ShowFindReplaceDialog(explicitDoc: ltDoc, findOnly: true, longTermNotebookScope: true);
-            return;
-        }
-
-        if (_appMode == AppMode.Documentation)
-        {
-            OpenDocumentationFindDialog();
-            return;
-        }
-
-        ShowFindReplaceDialog();
-    }
+    private void MenuFindReplace_Click(object sender, RoutedEventArgs e) => ShowFindReplaceDialog();
     private void MenuGoToLine_Click(object sender, RoutedEventArgs e) => ExecuteGoToLine();
     private void MenuGoToTab_Click(object sender, RoutedEventArgs e) => ExecuteGoToTab();
     private void MenuTrimTrailingEmptyLines_Click(object sender, RoutedEventArgs e) => ExecuteTrimTrailingEmptyLines();

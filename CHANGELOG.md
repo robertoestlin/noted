@@ -16,6 +16,7 @@
 - Dark theme, chosen in Settings > Colors. The drawing windows stay light.
 - Source Code Pro is included and is the default font. Your own font settings are kept.
 - Tidier menus with clearer names. Task Panel is now in the View menu, and About is under Help.
+- Find (Ctrl+F) can search the current tab, all tabs, or all three workspaces at once, and shows which workspace each match is in. Ctrl+E changes between them, and Up and Down go through the results.
 - All keyboard shortcuts are listed in Help > Keyboard Shortcuts.
 - Settings has a clearer order and plainer text. If a value is wrong, Noted names it and takes you to it.
 - Smileys, styled tags and spreadsheets can be turned on and off.

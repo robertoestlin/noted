@@ -184,7 +184,20 @@ public partial class MainWindow
 
         ApplyModeGating();
 
-        // Lazy-build LT/Doc views the first time their mode is opened so startup stays cheap.
+        EnsureWorkspaceBuilt(mode);
+
+        // Flush focus into the relevant view.
+        if (mode == AppMode.LongTerm)
+            FocusActiveLongTermPageEditor();
+        else if (mode == AppMode.Documentation)
+            FocusActiveDocPageEditor();
+        else if (mode == AppMode.ShortTerm)
+            FocusActiveShortTermTabEditor();
+    }
+
+    /// <summary>Long-term notes and documentation are loaded when first needed, so startup stays cheap.</summary>
+    private void EnsureWorkspaceBuilt(AppMode mode)
+    {
         if (mode == AppMode.LongTerm && !_ltViewBuilt)
         {
             BuildLongTermView();
@@ -195,14 +208,6 @@ public partial class MainWindow
             BuildDocumentationView();
             _docViewBuilt = true;
         }
-
-        // Flush focus into the relevant view.
-        if (mode == AppMode.LongTerm)
-            FocusActiveLongTermPageEditor();
-        else if (mode == AppMode.Documentation)
-            FocusActiveDocPageEditor();
-        else if (mode == AppMode.ShortTerm)
-            FocusActiveShortTermTabEditor();
     }
 
     /// <summary>Enables/disables tab- and task-panel-specific menu entries based on current mode.</summary>

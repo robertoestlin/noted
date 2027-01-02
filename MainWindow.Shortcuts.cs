@@ -36,6 +36,8 @@ public partial class MainWindow
             ("Undo", "Ctrl+Z"),
             ("Redo", "Ctrl+Y"),
             ("Find and replace", "Ctrl+F / Ctrl+H"),
+            ("Change where to search, in the Find window", "Ctrl+E"),
+            ("Go to the previous or next result, in the Find window", "Up / Down"),
             ("Go to line", GestureDisplayText(_shortcutGoToLine)),
             ("Insert date and time", "F5"),
             ("Move line up or down", "Alt+Up / Alt+Down"),
