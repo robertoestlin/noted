@@ -111,7 +111,9 @@ public partial class MainWindow
         return dialog.ShowDialog() == true ? result : null;
     }
 
-    private void ShowSettingsDialog()
+    /// <param name="goTo">A setting to show when the window opens.</param>
+    /// <param name="collectOnly">Is filled with all settings and their choices, and the window is not shown.</param>
+    private void ShowSettingsDialog(SettingPlace? goTo = null, List<(SettingPlace Place, List<string> Choices)>? collectOnly = null)
     {
         bool originalFancyBulletsEnabled = _fancyBulletsEnabled;
         bool originalWrapLongLinesVisually = _wrapLongLinesVisually;
@@ -832,9 +834,9 @@ public partial class MainWindow
         var txtShortcutGoToLine = new TextBox { Text = _shortcutGoToLine, Margin = new Thickness(0, 4, 0, 8) };
         shortkeysPanel.Children.Add(txtShortcutGoToLine);
 
-        shortkeysPanel.Children.Add(new TextBlock { Text = "Go to tab:" });
-        var txtShortcutGoToTab = new TextBox { Text = _shortcutGoToTab, Margin = new Thickness(0, 4, 0, 8) };
-        shortkeysPanel.Children.Add(txtShortcutGoToTab);
+        shortkeysPanel.Children.Add(new TextBlock { Text = "Go to a tab, note, setting or plugin:" });
+        var txtShortcutGoTo = new TextBox { Text = _shortcutGoTo, Margin = new Thickness(0, 4, 0, 8) };
+        shortkeysPanel.Children.Add(txtShortcutGoTo);
 
         shortkeysPanel.Children.Add(new TextBlock { Text = "MIDI Player:" });
         var txtShortcutMidiPlayer = new TextBox { Text = _shortcutMidiPlayer, Margin = new Thickness(0, 4, 0, 8) };
@@ -2131,7 +2133,7 @@ public partial class MainWindow
                 ("Highlight line", txtShortcutToggleHighlight),
                 ("Highlight line as critical", txtShortcutToggleCriticalHighlight),
                 ("Go to line", txtShortcutGoToLine),
-                ("Go to tab", txtShortcutGoToTab),
+                ("Go to", txtShortcutGoTo),
                 ("MIDI Player", txtShortcutMidiPlayer),
                 .. IsSpellCheckAvailable ? [("Check spelling", txtShortcutCheckSpelling)] : Array.Empty<(string, TextBox)>()
             ];
@@ -2317,7 +2319,7 @@ public partial class MainWindow
             _shortcutToggleHighlight = txtShortcutToggleHighlight.Text.Trim();
             _shortcutToggleCriticalHighlight = txtShortcutToggleCriticalHighlight.Text.Trim();
             _shortcutGoToLine = txtShortcutGoToLine.Text.Trim();
-            _shortcutGoToTab = txtShortcutGoToTab.Text.Trim();
+            _shortcutGoTo = txtShortcutGoTo.Text.Trim();
             _shortcutMidiPlayer = txtShortcutMidiPlayer.Text.Trim();
             _shortcutCheckSpelling = txtShortcutCheckSpelling.Text.Trim();
             _spellingWords = NormalizeSpellingWords(txtSpellingWords.Text.Split('\n'));
@@ -2406,6 +2408,15 @@ public partial class MainWindow
         };
 
         dlg.Closed += (_, _) => _settingsPlainTabsFolderSyncLabel = null;
+        if (collectOnly != null)
+        {
+            collectOnly.AddRange(FindSettings(tabControl)
+                .Select(setting => (setting.Place, GetSettingChoices(setting.Field))));
+            dlg.Close();
+            return;
+        }
+        if (goTo != null)
+            dlg.ContentRendered += (_, _) => ShowSetting(tabControl, goTo);
         dlg.ShowDialog();
         if (!viewPreviewCommitted)
         {

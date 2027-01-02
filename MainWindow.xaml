@@ -259,7 +259,7 @@
                     <MenuItem Header="_Find + Replace..." InputGestureText="Ctrl+F / Ctrl+H" Click="MenuFindReplace_Click"/>
                     <Separator/>
                     <MenuItem x:Name="MenuItemGoToLine" Header="_Go To Line..." InputGestureText="Ctrl+G" Click="MenuGoToLine_Click"/>
-                    <MenuItem x:Name="MenuItemGoToTab" Header="Go To Ta_b..." InputGestureText="Ctrl+P" Click="MenuGoToTab_Click"/>
+                    <MenuItem x:Name="MenuItemGoTo" Header="G_o To..." InputGestureText="Ctrl+P" Click="MenuGoTo_Click"/>
                     <MenuItem x:Name="MenuItemTrimTrailingEmptyLines" Header="Trim Trailing _Empty Lines" InputGestureText="Ctrl+Shift+Space" Click="MenuTrimTrailingEmptyLines_Click"/>
                     <Separator x:Name="SeparatorBeforeSelectionActions"/>
                     <MenuItem x:Name="MenuItemSelectionActions" Header="Selection _Actions">
@@ -302,7 +302,7 @@
                     <Separator/>
                     <MenuItem Header="_Settings" Click="MenuSettings_Click"/>
                 </MenuItem>
-                <MenuItem Header="_Plugins">
+                <MenuItem x:Name="MenuItemPlugins" Header="_Plugins">
                     <MenuItem Header="_Alarms" Click="MenuAlarms_Click"/>
                     <MenuItem Header="_Base64" Click="MenuBase64_Click"/>
                     <MenuItem Header="_Computer Statistics" Click="MenuComputerStatistics_Click"/>

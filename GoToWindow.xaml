@@ -1,0 +1,77 @@
+<Window x:Class="Noted.GoToWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:services="clr-namespace:Noted.Services"
+        xmlns:local="clr-namespace:Noted"
+        Title="Go To"
+        Width="520"
+        Height="640"
+        MinWidth="360"
+        MinHeight="360"
+        ShowInTaskbar="False"
+        WindowStartupLocation="Manual"
+        Icon="logo/noted.ico">
+    <Window.Resources>
+        <!-- The standard look is too faint for a selection in a list that doesn't have the focus. -->
+        <Style x:Key="EntryContainerStyle" TargetType="ListBoxItem">
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Frame" Background="Transparent" CornerRadius="3" Padding="6,0">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="{services:ThemeBrush #EEF5FC}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="{services:ThemeBrush #BBDDFB}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="HeaderContainerStyle" TargetType="ListBoxItem">
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <ContentPresenter VerticalAlignment="Bottom" Margin="6,0,6,4"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate DataType="{x:Type local:GoToHeader}">
+            <TextBlock Text="{Binding Text, Mode=OneTime}" FontWeight="SemiBold" Foreground="{services:ThemeBrush SteelBlue}"/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type local:GoToEntry}">
+            <DockPanel LastChildFill="True">
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Keys}" Margin="12,0,0,0"
+                           Foreground="{services:ThemeBrush DimGray}"/>
+                <TextBlock TextTrimming="CharacterEllipsis">
+                    <Run Text="{Binding Name, Mode=OneTime}"/><Run Text="   "/><Run Text="{Binding Location, Mode=OneTime}" FontSize="11" Foreground="{services:ThemeBrush DimGray}"/>
+                </TextBlock>
+            </DockPanel>
+        </DataTemplate>
+    </Window.Resources>
+    <DockPanel Margin="12">
+        <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Padding="4,4" FontSize="14" TextChanged="SearchBox_TextChanged"/>
+        <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap"
+                   Foreground="{services:ThemeBrush DimGray}"
+                   Text="Tab: next group    Up / Down: move    Enter: go there    Esc: go back"/>
+        <Grid Margin="0,4,0,0">
+            <ListBox x:Name="ResultsList" BorderThickness="0" Padding="0" IsTabStop="False"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     SelectionChanged="ResultsList_SelectionChanged"
+                     PreviewMouseLeftButtonUp="ResultsList_PreviewMouseLeftButtonUp"
+                     MouseDoubleClick="ResultsList_MouseDoubleClick"/>
+            <TextBlock x:Name="NothingFoundText" Text="Nothing found." Margin="6,8,0,0" Visibility="Collapsed"
+                       Foreground="{services:ThemeBrush DimGray}"/>
+        </Grid>
+    </DockPanel>
+</Window>

@@ -17,7 +17,9 @@ public partial class MainWindow
         [
             ("Short-term notes", "Win+1"),
             ("Long-term notes", "Win+2"),
-            ("Documentation", "Win+3")
+            ("Documentation", "Win+3"),
+            ("Go to a tab, note, setting or plugin", GestureDisplayText(_shortcutGoTo)),
+            ("Next or previous group, in the Go To window", "Tab / Shift+Tab")
         ]),
         ("Tabs in short-term notes",
         [
@@ -25,7 +27,6 @@ public partial class MainWindow
             ("Close tab", GestureDisplayText(_shortcutCloseTab)),
             ("Reopen closed tab", DefaultShortcutReopenClosedTab),
             ("Rename tab", GestureDisplayText(_shortcutRenameTab)),
-            ("Go to tab", GestureDisplayText(_shortcutGoToTab)),
             ("Switch to the previous tab", DefaultShortcutSwitchToPreviousTab),
             ("Show or hide the task panel", DefaultShortcutToggleTodoPanel),
             ("Highlight line", GestureDisplayText(_shortcutToggleHighlight)),

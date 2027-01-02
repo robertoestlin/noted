@@ -167,7 +167,7 @@ public partial class MainWindow
         e.Handled = true;
     }
 
-    private void SwitchToMode(AppMode mode)
+    private void SwitchToMode(AppMode mode, bool focusEditor = true)
     {
         _appMode = mode;
 
@@ -185,6 +185,9 @@ public partial class MainWindow
         ApplyModeGating();
 
         EnsureWorkspaceBuilt(mode);
+
+        if (!focusEditor)
+            return;
 
         // Flush focus into the relevant view.
         if (mode == AppMode.LongTerm)
@@ -231,7 +234,6 @@ public partial class MainWindow
         // Tab-bound menu items
         if (MenuItemNewTab != null)            MenuItemNewTab.IsEnabled = isShortTerm;
         if (MenuItemCloseTab != null)          MenuItemCloseTab.IsEnabled = isShortTerm;
-        if (MenuItemGoToTab != null)           MenuItemGoToTab.IsEnabled = isShortTerm;
         if (MenuItemReopenClosedTab != null)   MenuItemReopenClosedTab.IsEnabled = isShortTerm;
         if (MenuItemTabCleanup != null)        MenuItemTabCleanup.IsEnabled = isShortTerm;
         if (MenuItemTabSync != null)           MenuItemTabSync.IsEnabled = isShortTerm;

@@ -220,7 +220,7 @@ public partial class MainWindow : Window
     private const string DefaultShortcutToggleHighlight = "Ctrl+J";
     private const string DefaultShortcutToggleCriticalHighlight = "Ctrl+K";
     private const string DefaultShortcutGoToLine = "Ctrl+G";
-    private const string DefaultShortcutGoToTab = "Ctrl+P";
+    private const string DefaultShortcutGoTo = "Ctrl+P";
     private const string DefaultShortcutMidiPlayer = "Ctrl+M";
     private const int DefaultMidiPlayerVolumePercent = 100;
     private const string DefaultShortcutSwitchToPreviousTab = "Ctrl+Q";
@@ -301,7 +301,7 @@ public partial class MainWindow : Window
     private string _shortcutToggleHighlight = DefaultShortcutToggleHighlight;
     private string _shortcutToggleCriticalHighlight = DefaultShortcutToggleCriticalHighlight;
     private string _shortcutGoToLine = DefaultShortcutGoToLine;
-    private string _shortcutGoToTab = DefaultShortcutGoToTab;
+    private string _shortcutGoTo = DefaultShortcutGoTo;
     private string _shortcutMidiPlayer = DefaultShortcutMidiPlayer;
     private int _midiPlayerVolumePercent = DefaultMidiPlayerVolumePercent;
     private string _theme = AppTheme.Light;
@@ -445,7 +445,7 @@ public partial class MainWindow : Window
     private static readonly RoutedUICommand ToggleHighlightCommand = new("Toggle Highlight", nameof(ToggleHighlightCommand), typeof(MainWindow));
     private static readonly RoutedUICommand ToggleCriticalHighlightCommand = new("Toggle Critical Highlight", nameof(ToggleCriticalHighlightCommand), typeof(MainWindow));
     private static readonly RoutedUICommand GoToLineCommand = new("Go To Line", nameof(GoToLineCommand), typeof(MainWindow));
-    private static readonly RoutedUICommand GoToTabCommand = new("Go To Tab", nameof(GoToTabCommand), typeof(MainWindow));
+    private static readonly RoutedUICommand GoToCommand = new("Go To", nameof(GoToCommand), typeof(MainWindow));
     private static readonly RoutedUICommand SwitchToPreviousTabCommand = new("Switch To Previous Tab", nameof(SwitchToPreviousTabCommand), typeof(MainWindow));
     private static readonly RoutedUICommand ToggleTodoPanelCommand = new("Toggle Todo Panel", nameof(ToggleTodoPanelCommand), typeof(MainWindow));
     private static readonly RoutedUICommand ToggleMidiPlayerCommand = new("Toggle MIDI Player", nameof(ToggleMidiPlayerCommand), typeof(MainWindow));
@@ -1147,12 +1147,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private sealed class GoToTabOption
-    {
-        public required string Header { get; init; }
-        public required TabItem Tab { get; init; }
-    }
-
     private readonly record struct InlineImageMarker(string FileName, int ScalePercent)
     {
         public string ToMarkerText()
@@ -1339,7 +1333,7 @@ public partial class MainWindow : Window
         CommandBindings.Add(new CommandBinding(ToggleHighlightCommand, (_, _) => InShortTermNotes(ExecuteToggleHighlight)));
         CommandBindings.Add(new CommandBinding(ToggleCriticalHighlightCommand, (_, _) => InShortTermNotes(ExecuteToggleCriticalHighlight)));
         CommandBindings.Add(new CommandBinding(GoToLineCommand, (_, _) => ExecuteGoToLine()));
-        CommandBindings.Add(new CommandBinding(GoToTabCommand, (_, _) => InShortTermNotes(ExecuteGoToTab)));
+        CommandBindings.Add(new CommandBinding(GoToCommand, (_, _) => ExecuteGoTo()));
         CommandBindings.Add(new CommandBinding(SwitchToPreviousTabCommand, (_, _) => InShortTermNotes(ExecuteSwitchToPreviousTab)));
         CommandBindings.Add(new CommandBinding(ToggleTodoPanelCommand, (_, _) => ExecuteToggleTodoPanel()));
         CommandBindings.Add(new CommandBinding(ToggleMidiPlayerCommand, (_, _) => ToggleMidiPlayer()));
@@ -5830,7 +5824,7 @@ public partial class MainWindow : Window
         AddShortcutBinding(_shortcutToggleHighlight, ToggleHighlightCommand);
         AddShortcutBinding(_shortcutToggleCriticalHighlight, ToggleCriticalHighlightCommand);
         AddShortcutBinding(_shortcutGoToLine, GoToLineCommand);
-        AddShortcutBinding(_shortcutGoToTab, GoToTabCommand);
+        AddShortcutBinding(_shortcutGoTo, GoToCommand);
         AddShortcutBinding(DefaultShortcutSwitchToPreviousTab, SwitchToPreviousTabCommand);
         AddShortcutBinding(DefaultShortcutToggleTodoPanel, ToggleTodoPanelCommand);
         AddShortcutBinding(_shortcutMidiPlayer, ToggleMidiPlayerCommand);
@@ -5960,25 +5954,6 @@ public partial class MainWindow : Window
         CenterCaretLine(doc.Editor, targetLine);
         doc.Editor.Focus();
         UpdateStatusBar(doc);
-    }
-
-    private void ExecuteGoToTab()
-    {
-        var availableTabs = MainTabControl.Items
-            .OfType<TabItem>()
-            .Where(tab => tab.Tag is TabDocument)
-            .ToList();
-        if (availableTabs.Count == 0)
-            return;
-
-        var selectedTab = MainTabControl.SelectedItem as TabItem;
-        var targetTab = ShowGoToTabDialog(availableTabs, selectedTab);
-        if (targetTab == null)
-            return;
-
-        MainTabControl.SelectedItem = targetTab;
-        if (targetTab.Tag is TabDocument targetDoc)
-            targetDoc.Editor.Focus();
     }
 
     private static bool IsWordChar(char c)
@@ -6783,176 +6758,6 @@ public partial class MainWindow : Window
         return result == true ? parsedLine : null;
     }
 
-    private TabItem? ShowGoToTabDialog(IReadOnlyList<TabItem> tabs, TabItem? currentTab)
-    {
-        var dlg = new Window
-        {
-            Title = "Go To Tab",
-            Width = 420,
-            Height = 245,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Owner = this,
-            ResizeMode = ResizeMode.CanResize,
-            MinWidth = 340,
-            MinHeight = 220
-        };
-
-        var root = new DockPanel { Margin = new Thickness(12) };
-
-        var input = new TextBox { Margin = new Thickness(0, 0, 0, 8) };
-        DockPanel.SetDock(input, Dock.Top);
-        root.Children.Add(input);
-
-        var list = new ListBox
-        {
-            DisplayMemberPath = nameof(GoToTabOption.Header),
-            Height = 130,
-            MinHeight = 120
-        };
-        root.Children.Add(list);
-
-        TabItem? chosenTab = null;
-
-        void MoveSelection(int delta)
-        {
-            if (list.Items.Count == 0)
-                return;
-
-            int nextIndex = list.SelectedIndex;
-            if (nextIndex < 0)
-                nextIndex = 0;
-            else
-                nextIndex = Math.Clamp(nextIndex + delta, 0, list.Items.Count - 1);
-
-            list.SelectedIndex = nextIndex;
-            list.ScrollIntoView(list.SelectedItem);
-        }
-
-        void ConfirmSelection()
-        {
-            if (list.SelectedItem is not GoToTabOption selected)
-                return;
-
-            chosenTab = selected.Tab;
-            dlg.DialogResult = true;
-        }
-
-        static bool HeaderMatchesFilter(string header, string filter)
-        {
-            if (string.IsNullOrWhiteSpace(filter))
-                return true;
-
-            var tokens = filter
-                .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-            if (tokens.Length == 0)
-                return true;
-
-            return tokens.All(token => header.Contains(token, StringComparison.OrdinalIgnoreCase));
-        }
-
-        void RefreshList()
-        {
-            var filter = (input.Text ?? string.Empty).Trim();
-            var filtered = tabs
-                .Where(tab =>
-                {
-                    var header = (tab.Tag as TabDocument)?.Header ?? tab.Header?.ToString() ?? string.Empty;
-                    return HeaderMatchesFilter(header, filter);
-                })
-                .Select(tab => new GoToTabOption
-                {
-                    Header = (tab.Tag as TabDocument)?.Header ?? tab.Header?.ToString() ?? string.Empty,
-                    Tab = tab
-                })
-                .ToList();
-
-            list.ItemsSource = filtered;
-            if (filtered.Count == 0)
-            {
-                list.SelectedItem = null;
-                return;
-            }
-
-            if (list.SelectedItem is not GoToTabOption selected || !filtered.Any(item => ReferenceEquals(item.Tab, selected.Tab)))
-            {
-                list.SelectedItem = currentTab != null
-                    ? filtered.FirstOrDefault(item => ReferenceEquals(item.Tab, currentTab)) ?? filtered[0]
-                    : filtered[0];
-            }
-        }
-
-        input.TextChanged += (_, _) => RefreshList();
-        input.PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Down && list.Items.Count > 0)
-            {
-                e.Handled = true;
-                MoveSelection(1);
-            }
-            else if (e.Key == Key.Up && list.Items.Count > 0)
-            {
-                e.Handled = true;
-                MoveSelection(-1);
-            }
-            else if (e.Key == Key.Enter)
-            {
-                e.Handled = true;
-                ConfirmSelection();
-            }
-        };
-
-        list.MouseDoubleClick += (_, _) =>
-        {
-            if (list.SelectedItem is GoToTabOption)
-                ConfirmSelection();
-        };
-
-        list.KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Down)
-            {
-                e.Handled = true;
-                MoveSelection(1);
-            }
-            else if (e.Key == Key.Up)
-            {
-                e.Handled = true;
-                MoveSelection(-1);
-            }
-            else if (e.Key == Key.Enter)
-            {
-                e.Handled = true;
-                ConfirmSelection();
-            }
-            else if (e.Key == Key.Escape)
-            {
-                e.Handled = true;
-                dlg.DialogResult = false;
-            }
-        };
-
-        dlg.PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape)
-            {
-                e.Handled = true;
-                dlg.DialogResult = false;
-            }
-        };
-
-        dlg.Loaded += (_, _) =>
-        {
-            input.Focus();
-            Keyboard.Focus(input);
-            RefreshList();
-        };
-
-        dlg.Content = root;
-        var result = dlg.ShowDialog();
-        return result == true ? chosenTab : null;
-    }
-
     private static void CenterCaretLine(TextEditor editor, int line)
     {
         editor.ScrollTo(line, 1);
@@ -6985,8 +6790,8 @@ public partial class MainWindow : Window
             MenuItemCloseTab.InputGestureText = GestureDisplayText(_shortcutCloseTab);
         if (MenuItemGoToLine != null)
             MenuItemGoToLine.InputGestureText = GestureDisplayText(_shortcutGoToLine);
-        if (MenuItemGoToTab != null)
-            MenuItemGoToTab.InputGestureText = GestureDisplayText(_shortcutGoToTab);
+        if (MenuItemGoTo != null)
+            MenuItemGoTo.InputGestureText = GestureDisplayText(_shortcutGoTo);
         if (MenuItemTrimTrailingEmptyLines != null)
             MenuItemTrimTrailingEmptyLines.InputGestureText = GestureDisplayText(_shortcutTrimTrailingEmptyLines);
         if (MenuItemMidiPlayer != null)
@@ -8687,7 +8492,7 @@ public partial class MainWindow : Window
     }
     private void MenuFindReplace_Click(object sender, RoutedEventArgs e) => ShowFindReplaceDialog();
     private void MenuGoToLine_Click(object sender, RoutedEventArgs e) => ExecuteGoToLine();
-    private void MenuGoToTab_Click(object sender, RoutedEventArgs e) => ExecuteGoToTab();
+    private void MenuGoTo_Click(object sender, RoutedEventArgs e) => ExecuteGoTo();
     private void MenuTrimTrailingEmptyLines_Click(object sender, RoutedEventArgs e) => ExecuteTrimTrailingEmptyLines();
     private void MenuCopySelectionTo_SubmenuOpened(object sender, RoutedEventArgs e)
     {

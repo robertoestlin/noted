@@ -76,7 +76,7 @@ public partial class MainWindow
             ShortcutToggleHighlight = _shortcutToggleHighlight,
             ShortcutToggleCriticalHighlight = _shortcutToggleCriticalHighlight,
             ShortcutGoToLine = _shortcutGoToLine,
-            ShortcutGoToTab = _shortcutGoToTab,
+            ShortcutGoToTab = _shortcutGoTo,
             ShortcutMidiPlayer = _shortcutMidiPlayer,
             ShortcutCheckSpelling = _shortcutCheckSpelling,
             SpellingWords = _spellingWords,
@@ -1154,7 +1154,7 @@ public partial class MainWindow
         _shortcutToggleHighlight = DefaultShortcutToggleHighlight;
         _shortcutToggleCriticalHighlight = DefaultShortcutToggleCriticalHighlight;
         _shortcutGoToLine = DefaultShortcutGoToLine;
-        _shortcutGoToTab = DefaultShortcutGoToTab;
+        _shortcutGoTo = DefaultShortcutGoTo;
         _shortcutMidiPlayer = DefaultShortcutMidiPlayer;
         _shortcutCheckSpelling = DefaultShortcutCheckSpelling;
         _spellingWords = [];
@@ -1534,7 +1534,7 @@ public partial class MainWindow
         if (TryParseKeyGesture(state.ShortcutGoToLine, out _))
             _shortcutGoToLine = state.ShortcutGoToLine!.Trim();
         if (TryParseKeyGesture(state.ShortcutGoToTab, out _))
-            _shortcutGoToTab = state.ShortcutGoToTab!.Trim();
+            _shortcutGoTo = state.ShortcutGoToTab!.Trim();
         if (TryParseKeyGesture(state.ShortcutMidiPlayer, out _))
             _shortcutMidiPlayer = state.ShortcutMidiPlayer!.Trim();
         if (TryParseKeyGesture(state.ShortcutCheckSpelling, out _))
