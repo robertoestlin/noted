@@ -2585,6 +2585,7 @@ public partial class MainWindow : Window
         menu.Items.Add(addDocCodeSnippetItem);
         menu.Items.Add(removeDocCodeSnippetItem);
         menu.Items.Add(sepSpreadsheet);
+        menu.Items.Add(createDrawingItem);
         menu.Items.Add(addSpreadsheetItem);
         menu.Items.Add(removeSpreadsheetItem);
         menu.Items.Add(editSpreadsheetItem);
@@ -2597,7 +2598,6 @@ public partial class MainWindow : Window
         menu.Items.Add(copyImageItem);
         menu.Items.Add(resetImageSizeItem);
         menu.Items.Add(openImageFolderItem);
-        menu.Items.Add(createDrawingItem);
         menu.Items.Add(editDrawingItem);
         menu.Items.Add(exportDrawingsItem);
         menu.Items.Add(drawingsGridSubmenu);
