@@ -307,6 +307,7 @@
                     <MenuItem Header="_Base64" Click="MenuBase64_Click"/>
                     <MenuItem Header="_Computer Statistics" Click="MenuComputerStatistics_Click"/>
                     <MenuItem Header="_Drawing" Click="MenuDrawing_Click"/>
+                    <MenuItem Header="GUID Generator" Click="MenuGuidGenerator_Click"/>
                     <MenuItem Header="_Image to Color" Click="MenuImageToColor_Click"/>
                     <MenuItem Header="_JSON Pretty" Click="MenuJsonPretty_Click"/>
                     <MenuItem Header="J_WT Decoder" Click="MenuJwtDecoder_Click"/>

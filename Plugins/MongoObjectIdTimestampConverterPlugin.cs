@@ -2,7 +2,6 @@ using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Documents;
 using System.Windows.Media;
 using Noted.Services;
 
@@ -64,9 +63,9 @@ public partial class MainWindow
         {
             Title = "ObjectId to Timestamp Converter",
             Width = 1020,
-            Height = 840,
+            Height = 900,
             MinWidth = 900,
-            MinHeight = 760,
+            MinHeight = 600,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Owner = this
         };
@@ -99,6 +98,14 @@ public partial class MainWindow
             Padding = new Thickness(12, 0, 12, 0),
             MinWidth = 160
         };
+        var btnInspect = new Button
+        {
+            Content = "Open in GUID Generator",
+            ToolTip = "Closes this window and explains the ObjectId part by part",
+            Margin = new Thickness(0, 0, 8, 0),
+            Padding = new Thickness(12, 0, 12, 0)
+        };
+        closeRow.Children.Add(btnInspect);
         closeRow.Children.Add(btnLoadSample);
         closeRow.Children.Add(btnClose);
         bottom.Children.Add(status);
@@ -129,7 +136,7 @@ public partial class MainWindow
 
         panel.Children.Add(new TextBlock
         {
-            Text = "Edit ObjectId or any date/time field. Values sync both ways, and invalid combinations mark ObjectId as invalid. Note: ObjectId timestamp precision is 1 second.",
+            Text = "Change the ObjectId or any of the time fields, and the rest follows. An ObjectId stores whole seconds.",
             Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 10)
@@ -228,73 +235,57 @@ public partial class MainWindow
         panel.Children.Add(txtCalculationReverse);
 
         panel.Children.Add(Label("ObjectId byte layout"));
-        var txtLayoutHint = new TextBlock
+        panel.Children.Add(new TextBlock
         {
-            Text = "12 bytes total: 4-byte timestamp, 3-byte machine identifier, 2-byte process id, 3-byte counter.",
+            Text = "12 bytes. Newer MongoDB drivers put a random value in the middle, such as the C# driver 2.11 (2020) and the Python driver 3.8 (2019). "
+                + "Older drivers put 3 bytes for the computer and the process ID there. The text doesn't show which one was used, and the time is the same in both.",
             Foreground = ThemeBrushes.DimGray,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 6)
-        };
-        panel.Children.Add(txtLayoutHint);
+        });
 
-        var txtObjectIdColored = new TextBlock
+        // Each one shows the given ObjectId, or only the names of the parts for null.
+        var showLayouts = new List<Action<string?>>();
+
+        void AddLayout(string title, params (string Name, int Bytes, Brush Background)[] parts)
         {
-            FontFamily = new FontFamily("Consolas, Courier New"),
-            FontSize = 14,
-            Margin = new Thickness(0, 0, 0, 2),
-            TextWrapping = TextWrapping.Wrap
-        };
-        var runTimestamp = new Run("00000000");
-        var runMachine = new Run("000000");
-        var runProcess = new Run("0000");
-        var runCounter = new Run("000000");
-        runTimestamp.Foreground = ThemeBrushes.SteelBlue;
-        runMachine.Foreground = ThemeBrushes.SeaGreen;
-        runProcess.Foreground = ThemeBrushes.DarkGoldenrod;
-        runCounter.Foreground = ThemeBrushes.IndianRed;
-        txtObjectIdColored.Inlines.Add(runTimestamp);
-        txtObjectIdColored.Inlines.Add(new Run(" "));
-        txtObjectIdColored.Inlines.Add(runMachine);
-        txtObjectIdColored.Inlines.Add(new Run(" "));
-        txtObjectIdColored.Inlines.Add(runProcess);
-        txtObjectIdColored.Inlines.Add(new Run(" "));
-        txtObjectIdColored.Inlines.Add(runCounter);
-        panel.Children.Add(txtObjectIdColored);
-
-        var partGrid = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-        partGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        partGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        partGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        partGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        partGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-        TextBox MakePartBox(Brush background)
-        {
-            return new TextBox
+            panel.Children.Add(new TextBlock { Text = title, Margin = new Thickness(0, 0, 0, 2) });
+            var grid = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            var start = 0;
+            foreach (var (name, bytes, background) in parts)
             {
-                IsReadOnly = true,
-                FontFamily = new FontFamily("Consolas, Courier New"),
-                Margin = new Thickness(0, 0, 8, 0),
-                Background = background,
-                BorderBrush = ThemeBrushes.Gray
-            };
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(bytes + 1, GridUnitType.Star) });
+                var box = new TextBox
+                {
+                    IsReadOnly = true,
+                    FontFamily = new FontFamily("Consolas, Courier New"),
+                    Margin = new Thickness(0, 0, start + bytes < 12 ? 8 : 0, 0),
+                    Background = background,
+                    BorderBrush = ThemeBrushes.Gray
+                };
+                Grid.SetColumn(box, grid.ColumnDefinitions.Count - 1);
+                grid.Children.Add(box);
+
+                var from = start * 2;
+                showLayouts.Add(objectId => box.Text = objectId == null
+                    ? $"{name} ({bytes} bytes)"
+                    : $"{name} ({bytes} bytes): {FormatHexAsBytes(objectId.Substring(from, bytes * 2))}");
+                start += bytes;
+            }
+            panel.Children.Add(grid);
         }
 
-        var txtPartTimestamp = MakePartBox(ThemeBrushes.Rgb(224, 238, 255));
-        var txtPartMachine = MakePartBox(ThemeBrushes.Rgb(226, 246, 231));
-        var txtPartProcess = MakePartBox(ThemeBrushes.Rgb(255, 244, 212));
-        var txtPartCounter = MakePartBox(ThemeBrushes.Rgb(255, 226, 226));
-        txtPartCounter.Margin = new Thickness(0);
+        void ShowLayouts(string? objectId)
+        {
+            foreach (var show in showLayouts)
+                show(objectId);
+        }
 
-        Grid.SetColumn(txtPartTimestamp, 0);
-        Grid.SetColumn(txtPartMachine, 1);
-        Grid.SetColumn(txtPartProcess, 2);
-        Grid.SetColumn(txtPartCounter, 3);
-        partGrid.Children.Add(txtPartTimestamp);
-        partGrid.Children.Add(txtPartMachine);
-        partGrid.Children.Add(txtPartProcess);
-        partGrid.Children.Add(txtPartCounter);
-        panel.Children.Add(partGrid);
+        var timeColor = ThemeBrushes.Rgb(224, 238, 255);
+        var counterColor = ThemeBrushes.Rgb(255, 226, 226);
+        AddLayout("New layout", ("time", 4, timeColor), ("random value", 5, ThemeBrushes.Rgb(226, 246, 231)), ("counter", 3, counterColor));
+        AddLayout("Old layout", ("time", 4, timeColor), ("machine", 3, ThemeBrushes.Rgb(255, 244, 212)),
+            ("process", 2, ThemeBrushes.Rgb(255, 227, 205)), ("counter", 3, counterColor));
 
         panel.Children.Add(new TextBlock
         {
@@ -308,7 +299,17 @@ public partial class MainWindow
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 4)
         });
-        root.Children.Add(panel);
+        panel.Children.Add(Label(IdKinds.Year2106Title));
+        panel.Children.Add(new TextBlock
+        {
+            Text = IdKinds.Year2106Text,
+            Foreground = ThemeBrushes.DimGray,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 4)
+        });
+        root.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = panel });
+
+        const string ForwardFormula = "Math.floor(date.getTime() / 1000).toString(16).padStart(8, \"0\") + rest\n";
 
         void ClearOutput()
         {
@@ -321,23 +322,18 @@ public partial class MainWindow
             txtUtcTimestamp.Text = string.Empty;
             txtUtcDateTime.Text = string.Empty;
             txtCalculationForward.Text =
-                "Math.floor(date.getTime() / 1000).toString(16) + \"0000000000000000\"\n"
-                + "Creates ObjectId prefix from UTC seconds, then appends suffix.";
+                ForwardFormula
+                + "The time as 8 hex characters, followed by the other 16 characters of the ObjectId.";
             txtCalculationReverse.Text =
                 "new Date(parseInt(objectId.substring(0, 8), 16) * 1000)\n"
                 + "Extracts first 8 hex chars, converts to seconds, then to JS Date.";
-            runTimestamp.Text = "00000000";
-            runMachine.Text = "000000";
-            runProcess.Text = "0000";
-            runCounter.Text = "000000";
-            txtPartTimestamp.Text = "timestamp (4 bytes)";
-            txtPartMachine.Text = "machine (3 bytes)";
-            txtPartProcess.Text = "process (2 bytes)";
-            txtPartCounter.Text = "counter (3 bytes)";
+            ShowLayouts(null);
         }
 
         var isUpdating = false;
-        const string InvalidObjectIdText = "Invalid ObjectId";
+        var hasError = false;
+        // The last valid ObjectId. Empty until there is one, or when the field has been cleared.
+        var lastObjectId = string.Empty;
 
         bool UseUtcDateParts() => string.Equals(cmbTimeMode.SelectedItem?.ToString(), "UTC", StringComparison.OrdinalIgnoreCase);
 
@@ -399,26 +395,17 @@ public partial class MainWindow
             return string.Join(" ", parts);
         }
 
-        string GetSuffixFromCurrentObjectId()
-        {
-            if (TryNormalizeMongoObjectId(txtObjectIdRaw.Text, out var currentObjectId))
-                return currentObjectId[8..];
-            if (TryNormalizeMongoObjectId(txtObjectIdWrapped.Text, out currentObjectId))
-                return currentObjectId[8..];
-            return "0000000000000000";
-        }
+        // Changing the time keeps the rest of the ObjectId.
+        string LastSuffix() => lastObjectId.Length > 0 ? lastObjectId[8..] : "0000000000000000";
 
-        void SetObjectIdInvalid(string message)
+        // Keeps the cursor where it is, as this also runs while the user types.
+        static void SetText(TextBox box, string text)
         {
-            txtObjectIdRaw.Text = InvalidObjectIdText;
-            txtObjectIdWrapped.Text = InvalidObjectIdText;
-            txtCalculationForward.Text =
-                "Math.floor(date.getTime() / 1000).toString(16) + \"0000000000000000\"\n"
-                + "Cannot build valid ObjectId from current inputs.";
-            txtCalculationReverse.Text =
-                "new Date(parseInt(objectId.substring(0, 8), 16) * 1000)\n"
-                + "Cannot derive valid date from current ObjectId.";
-            SetStatus(message, ThemeBrushes.IndianRed);
+            if (box.Text == text)
+                return;
+            var caret = box.CaretIndex;
+            box.Text = text;
+            box.CaretIndex = Math.Min(caret, text.Length);
         }
 
         void UpdateCalculationDetails(DateTimeOffset utc, long unixTimestamp, string objectId, string suffix)
@@ -426,55 +413,64 @@ public partial class MainWindow
             var prefix = objectId[..8];
             var derivedDate = DateTimeOffset.FromUnixTimeSeconds(Convert.ToInt64(prefix, 16)).UtcDateTime;
             txtCalculationForward.Text =
-                "Math.floor(date.getTime() / 1000).toString(16) + \"0000000000000000\"\n"
+                ForwardFormula
                 + $"date (UTC): {utc.UtcDateTime:yyyy-MM-ddTHH:mm:ss.fffZ}\n"
-                + $"Math.floor(date.getTime() / 1000): {unixTimestamp} // Unix time (Linux epoch seconds)\n"
-                + $"toString(16): {prefix}\n"
-                + $"suffix used: {suffix}\n"
-                + $"ObjectId: {objectId}";
+                + $"Math.floor(date.getTime() / 1000): {unixTimestamp} // seconds since 1970\n"
+                + $"toString(16).padStart(8, \"0\"): {prefix}\n"
+                + $"rest: {suffix} // the last 16 characters of this ObjectId\n"
+                + $"ObjectId: {objectId}\n"
+                + "With 16 zeros as the rest, you get the lowest ObjectId for that second. Use it to find everything after a date.";
             txtCalculationReverse.Text =
                 "new Date(parseInt(objectId.substring(0, 8), 16) * 1000)\n"
                 + $"ObjectId first 8 hex chars: {prefix}\n"
                 + $"parseInt(\"{prefix}\", 16): {Convert.ToInt64(prefix, 16)} // set base to 16 (not 10) to interpret string as hexadecimal\n"
                 + $"Date result (UTC): {derivedDate:yyyy-MM-ddTHH:mm:ss.fffZ}";
 
-            var machine = objectId.Substring(8, 6);
-            var process = objectId.Substring(14, 4);
-            var counter = objectId.Substring(18, 6);
-            runTimestamp.Text = prefix;
-            runMachine.Text = machine;
-            runProcess.Text = process;
-            runCounter.Text = counter;
-            txtPartTimestamp.Text = $"timestamp (4 bytes): {FormatHexAsBytes(prefix)}";
-            txtPartMachine.Text = $"machine (3 bytes): {FormatHexAsBytes(machine)}";
-            txtPartProcess.Text = $"process id (2 bytes): {FormatHexAsBytes(process)}";
-            txtPartCounter.Text = $"counter (3 bytes): {FormatHexAsBytes(counter)}";
+            ShowLayouts(objectId);
         }
 
-        void PopulateFromUtc(DateTimeOffset utc, string suffix)
+        // The field the user types in is left alone until they leave it.
+        void PopulateFromUtc(DateTimeOffset time, string suffix, TextBox? typingIn = null)
         {
-            var unixTimestamp = utc.ToUnixTimeSeconds();
+            var unixTimestamp = time.ToUnixTimeSeconds();
             if (unixTimestamp < 0 || unixTimestamp > uint.MaxValue)
             {
-                SetObjectIdInvalid("Timestamp is outside MongoDB ObjectId range.");
+                ShowTimeError("The time must be between 1970 and February 2106, where unsigned 32-bit time ends.");
                 return;
             }
 
+            // An ObjectId has no parts of a second.
+            var utc = DateTimeOffset.FromUnixTimeSeconds(unixTimestamp);
             var objectId = $"{((uint)unixTimestamp):x8}{suffix}";
             var dateParts = UseUtcDateParts() ? utc : utc.ToLocalTime();
+            lastObjectId = objectId;
+            hasError = false;
 
-            txtObjectIdRaw.Text = objectId;
-            txtObjectIdWrapped.Text = ToMongoObjectIdWrapped(objectId);
-            txtYear.Text = dateParts.Year.ToString(CultureInfo.InvariantCulture);
-            txtMonth.Text = dateParts.Month.ToString("00", CultureInfo.InvariantCulture);
-            txtDay.Text = dateParts.Day.ToString("00", CultureInfo.InvariantCulture);
-            txtHours.Text = dateParts.Hour.ToString("00", CultureInfo.InvariantCulture);
-            txtMinutes.Text = dateParts.Minute.ToString("00", CultureInfo.InvariantCulture);
-            txtSeconds.Text = dateParts.Second.ToString("00", CultureInfo.InvariantCulture);
-            txtUtcTimestamp.Text = unixTimestamp.ToString(CultureInfo.InvariantCulture);
-            txtUtcDateTime.Text = utc.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+            void Show(TextBox box, string text)
+            {
+                if (box != typingIn)
+                    SetText(box, text);
+            }
+
+            Show(txtObjectIdRaw, objectId);
+            Show(txtObjectIdWrapped, ToMongoObjectIdWrapped(objectId));
+            Show(txtYear, dateParts.Year.ToString(CultureInfo.InvariantCulture));
+            Show(txtMonth, dateParts.Month.ToString("00", CultureInfo.InvariantCulture));
+            Show(txtDay, dateParts.Day.ToString("00", CultureInfo.InvariantCulture));
+            Show(txtHours, dateParts.Hour.ToString("00", CultureInfo.InvariantCulture));
+            Show(txtMinutes, dateParts.Minute.ToString("00", CultureInfo.InvariantCulture));
+            Show(txtSeconds, dateParts.Second.ToString("00", CultureInfo.InvariantCulture));
+            Show(txtUtcTimestamp, unixTimestamp.ToString(CultureInfo.InvariantCulture));
+            Show(txtUtcDateTime, utc.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture));
             UpdateCalculationDetails(utc, unixTimestamp, objectId, suffix);
-            SetStatus("Values synchronized.");
+            SetStatus("All fields show the same time.");
+        }
+
+        // The ObjectId keeps the last valid time.
+        void ShowTimeError(string message)
+        {
+            hasError = true;
+            SetStatus(lastObjectId.Length > 0 ? message + " The ObjectId still has the last valid time." : message, ThemeBrushes.IndianRed);
         }
 
         void ConvertFromObjectIdInput(string inputText, bool sourceIsRaw)
@@ -486,28 +482,24 @@ public partial class MainWindow
             try
             {
                 var sourceTrimmed = (inputText ?? string.Empty).Trim();
+                var other = sourceIsRaw ? txtObjectIdWrapped : txtObjectIdRaw;
                 if (string.IsNullOrWhiteSpace(sourceTrimmed))
                 {
-                    if (sourceIsRaw)
-                        txtObjectIdWrapped.Text = string.Empty;
-                    else
-                        txtObjectIdRaw.Text = string.Empty;
+                    other.Text = string.Empty;
+                    lastObjectId = string.Empty;
+                    hasError = true;
                     ClearOutput();
                     SetStatus("Paste a MongoDB ObjectId value.");
                     return;
                 }
 
-                if (!TryNormalizeMongoObjectId(sourceTrimmed, out var objectId))
+                if (!TryNormalizeMongoObjectId(sourceTrimmed, out var objectId)
+                    || !TryGetUtcFromObjectId(objectId, out _, out var unixTimestamp))
                 {
+                    other.Text = string.Empty;
+                    hasError = true;
                     ClearOutput();
-                    SetStatus("Invalid ObjectId. Use 24 hex chars or ObjectId(\"24-hex\").", ThemeBrushes.IndianRed);
-                    return;
-                }
-
-                if (!TryGetUtcFromObjectId(objectId, out _, out var unixTimestamp))
-                {
-                    ClearOutput();
-                    SetStatus("Failed to parse ObjectId timestamp.", ThemeBrushes.IndianRed);
+                    SetStatus("Invalid ObjectId. Use 24 hex characters or ObjectId(\"...\").", ThemeBrushes.IndianRed);
                     return;
                 }
 
@@ -520,7 +512,7 @@ public partial class MainWindow
             }
         }
 
-        void ConvertFromDatePartFields()
+        void ConvertFromDatePartFields(TextBox typingIn)
         {
             if (isUpdating)
                 return;
@@ -528,33 +520,46 @@ public partial class MainWindow
             isUpdating = true;
             try
             {
-                if (!TryParseNumber(txtYear.Text, 1970, 3000, out var year)
+                if (!TryParseNumber(txtYear.Text, 1970, 2106, out var year)
                     || !TryParseNumber(txtMonth.Text, 1, 12, out var month)
                     || !TryParseNumber(txtDay.Text, 1, 31, out var day)
                     || !TryParseNumber(txtHours.Text, 0, 23, out var hour)
                     || !TryParseNumber(txtMinutes.Text, 0, 59, out var minute)
                     || !TryParseNumber(txtSeconds.Text, 0, 59, out var second))
                 {
-                    SetObjectIdInvalid($"Invalid {(UseUtcDateParts() ? "UTC" : "local")} date/time fields.");
+                    ShowTimeError("Enter a year from 1970 to 2106, and a valid month, date and time.");
                     return;
                 }
 
-                DateTime dateTime;
-                try
+                if (day > DateTime.DaysInMonth(year, month))
                 {
-                    var kind = UseUtcDateParts() ? DateTimeKind.Utc : DateTimeKind.Local;
-                    dateTime = new DateTime(year, month, day, hour, minute, second, kind);
-                }
-                catch
-                {
-                    SetObjectIdInvalid($"Invalid {(UseUtcDateParts() ? "UTC" : "local")} date/time combination.");
+                    ShowTimeError($"{year}-{month:00} has only {DateTime.DaysInMonth(year, month)} days.");
                     return;
                 }
 
-                var utc = UseUtcDateParts()
-                    ? new DateTimeOffset(dateTime)
-                    : new DateTimeOffset(dateTime).ToUniversalTime();
-                PopulateFromUtc(utc, GetSuffixFromCurrentObjectId());
+                var dateTime = new DateTime(year, month, day, hour, minute, second);
+                if (UseUtcDateParts())
+                {
+                    PopulateFromUtc(new DateTimeOffset(dateTime, TimeSpan.Zero), LastSuffix(), typingIn);
+                    return;
+                }
+
+                var zone = TimeZoneInfo.Local;
+                if (zone.IsInvalidTime(dateTime))
+                {
+                    ShowTimeError("This local time doesn't exist, as the clock is moved forward then.");
+                    return;
+                }
+
+                // The hour that comes twice when the clock is moved back: stay in the one that was shown.
+                var offset = zone.GetUtcOffset(dateTime);
+                if (zone.IsAmbiguousTime(dateTime) && lastObjectId.Length > 0
+                    && TryGetUtcFromObjectId(lastObjectId, out var lastUtc, out _)
+                    && zone.GetAmbiguousTimeOffsets(dateTime).Contains(zone.GetUtcOffset(lastUtc)))
+                {
+                    offset = zone.GetUtcOffset(lastUtc);
+                }
+                PopulateFromUtc(new DateTimeOffset(dateTime, offset).ToUniversalTime(), LastSuffix(), typingIn);
             }
             finally
             {
@@ -564,18 +569,22 @@ public partial class MainWindow
 
         void RefreshDisplayedFromCurrentState()
         {
-            if (TryNormalizeMongoObjectId(txtObjectIdRaw.Text, out var objectId)
-                && TryGetUtcFromObjectId(objectId, out _, out var unixTimestamp))
+            // With an invalid ObjectId in the field there is nothing to show yet.
+            if (!TryNormalizeMongoObjectId(txtObjectIdRaw.Text, out _)
+                || lastObjectId.Length == 0
+                || !TryGetUtcFromObjectId(lastObjectId, out var utc, out _))
             {
-                isUpdating = true;
-                try
-                {
-                    PopulateFromUtc(DateTimeOffset.FromUnixTimeSeconds(unixTimestamp), objectId[8..]);
-                }
-                finally
-                {
-                    isUpdating = false;
-                }
+                return;
+            }
+
+            isUpdating = true;
+            try
+            {
+                PopulateFromUtc(utc, LastSuffix());
+            }
+            finally
+            {
+                isUpdating = false;
             }
         }
 
@@ -589,7 +598,7 @@ public partial class MainWindow
             {
                 if (!long.TryParse((txtUtcTimestamp.Text ?? string.Empty).Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var unixTimestamp))
                 {
-                    SetObjectIdInvalid("Invalid UTC timestamp value.");
+                    ShowTimeError("The UTC timestamp must be a whole number of seconds.");
                     return;
                 }
 
@@ -600,11 +609,11 @@ public partial class MainWindow
                 }
                 catch
                 {
-                    SetObjectIdInvalid("UTC timestamp is outside supported range.");
+                    ShowTimeError("The time must be between 1970 and February 2106, where unsigned 32-bit time ends.");
                     return;
                 }
 
-                PopulateFromUtc(utc, GetSuffixFromCurrentObjectId());
+                PopulateFromUtc(utc, LastSuffix(), txtUtcTimestamp);
             }
             finally
             {
@@ -622,11 +631,11 @@ public partial class MainWindow
             {
                 if (!TryParseUtcIsoDateTime(txtUtcDateTime.Text, out var utc))
                 {
-                    SetObjectIdInvalid("Invalid UTC DateTime. Use format yyyy-MM-ddTHH:mm:ss.fffZ.");
+                    ShowTimeError("The UTC DateTime must look like 2027-01-31T14:30:00Z.");
                     return;
                 }
 
-                PopulateFromUtc(utc, GetSuffixFromCurrentObjectId());
+                PopulateFromUtc(utc, LastSuffix(), txtUtcDateTime);
             }
             finally
             {
@@ -634,18 +643,25 @@ public partial class MainWindow
             }
         }
 
-        void WireCommitHandlers(TextBox box, Action onCommit)
+        void WireCommitHandlers(TextBox box, Action<TextBox> onTyped)
         {
-            box.TextChanged += (_, _) => onCommit();
-            box.LostFocus += (_, _) => onCommit();
+            box.TextChanged += (_, _) => onTyped(box);
+            box.LostFocus += (_, _) => TidyUp();
             box.KeyDown += (_, e) =>
             {
                 if (e.Key == System.Windows.Input.Key.Enter)
                 {
                     e.Handled = true;
-                    onCommit();
+                    TidyUp();
                 }
             };
+        }
+
+        // Writes "5" as "05" and so on. Something invalid is left for the user to correct.
+        void TidyUp()
+        {
+            if (!hasError && !isUpdating)
+                RefreshDisplayedFromCurrentState();
         }
 
         txtObjectIdRaw.TextChanged += (_, _) => ConvertFromObjectIdInput(txtObjectIdRaw.Text, sourceIsRaw: true);
@@ -656,8 +672,8 @@ public partial class MainWindow
         WireCommitHandlers(txtHours, ConvertFromDatePartFields);
         WireCommitHandlers(txtMinutes, ConvertFromDatePartFields);
         WireCommitHandlers(txtSeconds, ConvertFromDatePartFields);
-        WireCommitHandlers(txtUtcTimestamp, ConvertFromUtcTimestampField);
-        WireCommitHandlers(txtUtcDateTime, ConvertFromUtcDateTimeField);
+        WireCommitHandlers(txtUtcTimestamp, _ => ConvertFromUtcTimestampField());
+        WireCommitHandlers(txtUtcDateTime, _ => ConvertFromUtcDateTimeField());
         cmbTimeMode.SelectionChanged += (_, _) =>
         {
             if (isUpdating)
@@ -671,6 +687,18 @@ public partial class MainWindow
             SetStatus("Sample ObjectId loaded.");
         };
         btnClose.Click += (_, _) => dlg.Close();
+        // Other windows can't be used while this one is open, so it is closed first.
+        string? inspectAfterClose = null;
+        btnInspect.Click += (_, _) =>
+        {
+            if (!TryNormalizeMongoObjectId(txtObjectIdRaw.Text, out var objectId))
+            {
+                SetStatus("Enter a valid ObjectId first.", ThemeBrushes.IndianRed);
+                return;
+            }
+            inspectAfterClose = objectId;
+            dlg.Close();
+        };
 
         // Initial sample from request.
         UpdateDatePartLabels();
@@ -678,5 +706,7 @@ public partial class MainWindow
 
         dlg.Content = root;
         dlg.ShowDialog();
+        if (inspectAfterClose != null)
+            ShowGuidGenerator(inspectAfterClose);
     }
 }

@@ -49,6 +49,8 @@
 
 ### Plugins
 
+- New GUID Generator for UUIDs, MongoDB's old and new ObjectId, ULID, NanoID and Snowflake. It shows what each part of an ID means and compares the kinds, and Inspect explains an ID you paste. Tags show which kinds suit sensitive data.
+- The ObjectId converter shows both the old and the new layout. Changing the time no longer loses the rest of the ObjectId, and you can type in the fields without the text changing under the cursor.
 - Project Line Counter finds the project type from the folder, and has types for WPF, Next.js and Azure DevOps.
 - Project Line Counter shows ignored files and files that were not counted in separate lists, and no longer freezes while counting. Choose which files to count and ignore in its settings.
 - JSON Pretty keeps the last 50 in a history, and has a button for sample JSON.

@@ -8608,6 +8608,7 @@ public partial class MainWindow : Window
     private void MenuStandup_Click(object sender, RoutedEventArgs e) => ShowStandupDialog();
     private void MenuComputerStatistics_Click(object sender, RoutedEventArgs e) => ShowComputerStatisticsDialog();
     private void MenuDrawing_Click(object sender, RoutedEventArgs e) => ShowDrawingDialog();
+    private void MenuGuidGenerator_Click(object sender, RoutedEventArgs e) => ShowGuidGenerator();
     private void MenuImageToColor_Click(object sender, RoutedEventArgs e) => ShowImageToColorDialog();
     private void MenuJwtDecoder_Click(object sender, RoutedEventArgs e) => ShowJwtDecoderDialog();
     private void MenuJsonPretty_Click(object sender, RoutedEventArgs e) => ShowJsonPrettyDialog();
