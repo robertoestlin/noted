@@ -10,6 +10,7 @@
 - Long-term notes, documentation and images follow along when you change the backup folder. The old folder is left as it is.
 - Starting Noted when it is already running shows the open window.
 - Closing a tab with unsaved changes suggests keeping it open.
+- The log file (noted.log) says when Noted was closed, when it crashed and why, and if the last run ended unexpectedly.
 
 ### Look, menus and settings
 

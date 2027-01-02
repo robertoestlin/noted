@@ -53,6 +53,10 @@ public partial class App : Application
                 return;
         }
 
+        // Only logged; Noted still ends.
+        AppDomain.CurrentDomain.UnhandledException += (_, args) => RunLog.Crashed(args.ExceptionObject);
+        SessionEnding += (_, _) => RunLog.WindowsIsEnding();
+
         AppTheme.Initialize();
         StartupUri = new Uri("MainWindow.xaml", UriKind.Relative);
         base.OnStartup(e);

@@ -116,7 +116,7 @@ public partial class MainWindow : Window
     private const string MessageOverlayPluginStateFileName = "plugin-msg-overlay.json";
     private const string TodoItemsFileName = "todo-items.json";
     private const string StateConfigFileName = "state-config.json";
-    private const string AppLogFileName = "noted.log";
+    private const string AppLogFileName = RunLog.FileName;
     private const string DefaultTaskPanelTitle = "Task Panel";
     private const int DefaultTaskPanelMinWidthPx = 300;
     private const int DefaultTaskPanelMaxWidthPx = 1200;
@@ -8769,6 +8769,9 @@ public partial class MainWindow : Window
     }
 
     private void Window_Closed(object sender, EventArgs e)
-        => TryAppendUptimeHeartbeatShutdownBeat();
+    {
+        TryAppendUptimeHeartbeatShutdownBeat();
+        RunLog.Closed(_backupFolder);
+    }
 
 }

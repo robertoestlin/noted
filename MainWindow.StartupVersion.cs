@@ -43,10 +43,9 @@ public partial class MainWindow
             }
 
             var snapText = string.IsNullOrEmpty(snapshotPath) ? "(none)" : snapshotPath;
-            AppLogAppendService.AppendLine(
+            RunLog.Started(
                 probe.EffectiveBackupFolder,
-                AppLogFileName,
-                $"Noted startup: detectedVersion={current} previousStoredVersion={prevDisplay} snapshot={snapText}");
+                $"detectedVersion={current} previousStoredVersion={prevDisplay} snapshot={snapText}");
         }
         catch
         {
