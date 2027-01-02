@@ -2,52 +2,53 @@
 
 ## 0.99.0 (alpha)
 
-- Export all drawings in a tab, ready for printed books and e-books.
-- Other programs can open a drawing for editing, and export drawings, with switches to Noted.exe. See README.
-- Switches for choosing the theme (`--theme`) and grayscale (`--grayscale`) when another program opens a drawing.
-- Switch for listing the drawing themes (`--list-available-drawing-themes`).
-- New drawing theme, Technical book diagrams, with sizes for print and few colors that also look different in grayscale.
-- Grayscale button in drawings (M) shows the drawing in gray. The colors are kept.
-- Databases and actors can be part of a drawing theme, with their own toolbar buttons. Turn them on for your own themes in the theme settings.
-- Long database names use more of the cylinder, and long actor names are no longer cut off in the image.
-- The last letter of text on arrows no longer disappears.
-- Book frame in drawings shows how much room there is on the page.
-- Create a drawing by right-clicking in the text. The drawing window opens maximized.
-- Double-click a drawing in the text to edit it.
-- Wide images are shown no wider than the line, and can be resized from there.
-- Copy an image to the clipboard by right-clicking it.
-- Dark theme, chosen in Settings > Colors. The drawing windows stay light.
-- The MIDI player follows the theme: light in light mode, and its usual dark look in dark mode.
-- Source Code Pro is included and is the default font (size 15, medium). Your own font settings are kept.
-- Diagrams Improved is the default theme in drawings. A theme you have already used is kept.
-- JSON Pretty keeps the last 50 in a history, and has a button for sample JSON.
-- Project Line Counter has project types for WPF, Next.js and Azure DevOps, and finds the type from the folder. Choose another type to keep that one.
-- Project Line Counter always counts `.env*`, `.sh`, `.yml`, `.yaml` and PowerShell files, and never `.svg`, `.docx`, `.txt`, `.ttf`, `.tsbuildinfo` or `.gitattributes`. Change it under Settings > Always Count and Ignore Files.
-- Project Line Counter shows ignored files and files that were not counted in separate lists.
-- Project Line Counter skips `node_modules`, `.next` and `.git` in web projects and counts `.mjs`. It never counts `package-lock.json`, and the window no longer freezes while counting.
-- The task panel is open by default in new installs. If you have closed it, it stays closed.
-- Moving a shape in a drawing shows only the center guide when it is centered on a shape of the same size. An outer guide is also shown when it lines up with a shape that isn't centered.
-- Even spacing in drawings also works when arrows or lines run past the gaps between the shapes. All the equal gaps stay marked while the shape sticks.
-- Even spacing in drawings also works for a shape between two others: it sticks in the middle, and the gaps on both sides are marked. It also works to the left of and above the others.
-- Text on steep arrows is horizontal again. Each arrow has a text direction (Automatic, Follow arrow or Horizontal) and a position in percent along the arrow. The line ends closer to the text on sloped arrows.
-- Choose which end of an arrow has the head: none, left, right or both (top or bottom on steep arrows). It works on several arrows at once and can be undone, and the head no longer switches ends by itself. Press E to step through them: the way the arrow was drawn, both ends, the opposite way and none.
-- Rectangles and domains have two more points on each side where arrows can attach. The points of the shape closest to the pointer are shown while you draw an arrow or move one of its ends.
-- Ctrl+C and Ctrl+V copy and paste text while you edit text in a drawing, also between shapes and other programs.
-- New users start with an empty notebook in long-term notes: Main, with the section General and the page First page.
-- The Fredagsparty background is only shown in short-term notes, not in long-term notes or documentation. It is off by default in new installs; turn it on in Settings > View.
-- If the last saved file is damaged, Noted opens the newest one that can be read and tells you, instead of starting empty. Notes are also written so that a crash or power cut can't leave half a file.
+### Saving and restoring
+
+- If the last saved file is damaged, Noted opens the newest one that can be read and tells you. A crash or power cut can no longer leave half a file.
+- Deleted pages and sections in long-term notes and documentation can be restored: right-click in the list and choose Restore Deleted.
 - The cloud copy includes long-term notes, documentation, closed tabs, standup notes and the editable drawings.
 - Long-term notes, documentation and images follow along when you change the backup folder. The old folder is left as it is.
-- Deleted pages and sections in long-term notes and documentation can be restored: right-click in the list and choose Restore Deleted. The question says when sub-pages are deleted too.
 - Starting Noted when it is already running shows the open window.
-- The Edit menu and the shortcuts work on the page you see in long-term notes and documentation, and no longer on a hidden tab.
-- Tidier menus with clearer names. Task Panel is now in the View menu, which also marks the workspace you are in, and About is under Help.
-- All keyboard shortcuts are listed in Help > Keyboard Shortcuts.
-- Settings has a clearer order and plainer text. Smileys, styled tags and spreadsheets can be turned on and off there too.
-- If a setting is wrong, Noted names it and takes you to it, instead of listing every rule.
-- Point at the status bar to see what Ln, Col, B, S, U and C mean.
-- The Alarms window no longer adds an alarm by itself, and a new alarm starts at the next full hour instead of right now.
 - Closing a tab with unsaved changes suggests keeping it open.
-- Empty Tags, Tab Sync and Alarms windows say how to get started.
-- Labels and fields that were cut off or misplaced in Search Files, JWT Decoder, Project Line Counter and Text Splitter are fixed.
+
+### Look, menus and settings
+
+- Dark theme, chosen in Settings > Colors. The drawing windows stay light.
+- Source Code Pro is included and is the default font. Your own font settings are kept.
+- Tidier menus with clearer names. Task Panel is now in the View menu, and About is under Help.
+- All keyboard shortcuts are listed in Help > Keyboard Shortcuts.
+- Settings has a clearer order and plainer text. If a value is wrong, Noted names it and takes you to it.
+- Smileys, styled tags and spreadsheets can be turned on and off.
+- Point at the status bar to see what Ln, Col, B, S, U and C mean.
+- In new installs the task panel is open, Fredagsparty is off and long-term notes start with an empty notebook. Fredagsparty is only shown in short-term notes.
+- The Edit menu and the shortcuts work on the page you see in long-term notes and documentation.
+
+### Images and drawings in the text
+
+- Create a drawing by right-clicking in the text, and double-click it to edit it.
+- Wide images are shown no wider than the line, and can be resized from there.
+- Copy an image to the clipboard by right-clicking it.
+
+### Drawings
+
+- Export all drawings in a tab, ready for printed books and e-books. A book frame shows how much room there is on the page.
+- New default theme, Diagrams Improved, and a new theme for print, Technical book diagrams. A theme you have already used is kept.
+- Databases and actors can be part of a theme, with their own toolbar buttons.
+- The Grayscale button (M) shows the drawing in gray. The colors are kept.
+- Choose which ends of an arrow have a head (E), and the direction and position of its text.
+- Rectangles and domains have more points where arrows can attach, and the closest ones are shown while you draw.
+- Better guides for centering and even spacing when you move a shape.
+- Ctrl+C and Ctrl+V copy and paste text while you edit text in a drawing.
+- Long names of databases and actors, and text on arrows, are no longer cut off.
 - Fixes for large drawings and for drawings on long-term and documentation pages.
+- Other programs can open and export drawings with [switches to Noted.exe](docs/drawing-switches.md).
+
+### Plugins
+
+- Project Line Counter finds the project type from the folder, and has types for WPF, Next.js and Azure DevOps.
+- Project Line Counter shows ignored files and files that were not counted in separate lists, and no longer freezes while counting. Choose which files to count and ignore in its settings.
+- JSON Pretty keeps the last 50 in a history, and has a button for sample JSON.
+- The Alarms window no longer adds an alarm by itself, and a new alarm starts at the next full hour.
+- The MIDI player follows the theme.
+- Empty Tags, Tab Sync and Alarms windows say how to get started.
+- Cut-off labels and misplaced fields are fixed in Search Files, JWT Decoder, Project Line Counter and Text Splitter.

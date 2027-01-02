@@ -3,8 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:services="clr-namespace:Noted.Services"
         Title="About Noted"
-        Width="460"
-        Height="380"
+        Width="540"
+        Height="430"
         MinWidth="420"
         MinHeight="300"
         ResizeMode="CanResize"
@@ -27,29 +27,27 @@
             </Border>
             <StackPanel Margin="12,4,0,0">
                 <TextBlock Text="Noted" FontSize="24" FontWeight="Bold"/>
-                <TextBlock Text="Your short-term text workspace." Foreground="{services:ThemeBrush #555}" Margin="0,4,0,0"/>
+                <TextBlock x:Name="VersionText" Foreground="{services:ThemeBrush #555}" Margin="0,4,0,0"/>
             </StackPanel>
         </StackPanel>
 
         <Border Grid.Row="1" BorderBrush="{services:ThemeBrush #DDDDDD}" BorderThickness="1" CornerRadius="8" Padding="12" Background="{services:ThemeBrush #FAFAFA}">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <TextBlock TextWrapping="Wrap" FontSize="13" LineHeight="20">
-Noted is a lightweight tab-based text editor for anything you want to keep for up to about three months.
-
-It is designed for short- to medium-term information such as tasks, ideas, meeting notes, project context, reference snippets, and todos.
-
-The app auto-saves all open tabs, so your working notes are preserved without manual save steps.
-
-Noted focuses on fast capture and retrieval of active notes, not long-term archival or heavy document management.
-
-While Noted is the foreground app, you can switch workspaces with:
-
-Win+1 — Short-Term Notes
-Win+2 — Long-Term Notes
-Win+3 — Documentation
-
-Includes the font Source Code Pro, © Adobe, under the SIL Open Font License 1.1 (https://openfontlicense.org).
-                </TextBlock>
+                <StackPanel>
+                    <StackPanel.Resources>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="TextWrapping" Value="Wrap"/>
+                            <Setter Property="FontSize" Value="13"/>
+                            <Setter Property="LineHeight" Value="20"/>
+                            <Setter Property="Margin" Value="0,0,0,10"/>
+                        </Style>
+                    </StackPanel.Resources>
+                    <TextBlock Text="Notes, drawings and small tools in one app. Everything is saved automatically."/>
+                    <TextBlock><Bold>Short-term notes</Bold> (Win+1): tabs for tasks, ideas and meeting notes.<LineBreak/><Bold>Long-term notes</Bold> (Win+2): notebooks for what you want to keep.<LineBreak/><Bold>Documentation</Bold> (Win+3): pages with text, images and code.</TextBlock>
+                    <TextBlock x:Name="FolderText"/>
+                    <TextBlock Foreground="{services:ThemeBrush #555}" FontSize="12" LineHeight="18" Margin="0"
+                               Text="Includes the font Source Code Pro, © Adobe, under the SIL Open Font License 1.1 (https://openfontlicense.org)."/>
+                </StackPanel>
             </ScrollViewer>
         </Border>
 
