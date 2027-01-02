@@ -6,6 +6,7 @@
 
 - If the last saved file is damaged, Noted opens the newest one that can be read and tells you. A crash or power cut can no longer leave half a file.
 - Deleted pages and sections in long-term notes and documentation can be restored: right-click in the list and choose Restore Deleted.
+- Saving no longer moves the cursor, clears the selection or forgets what can be undone, and the cloud copy runs in the background so you can keep typing.
 - The cloud copy includes long-term notes, documentation, closed tabs, standup notes and the editable drawings.
 - Long-term notes, documentation and images follow along when you change the backup folder. The old folder is left as it is.
 - Starting Noted when it is already running shows the open window.

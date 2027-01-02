@@ -353,7 +353,8 @@ public partial class MainWindow
                 cloudBackupFolderOverride: cloudBackupPath,
                 persistCloudMetadata: false,
                 cloudPlainTabsEnabledOverride: plainThisSave,
-                cloudPlainTabsFolderOverride: plainThisSave ? plainFolder : null);
+                cloudPlainTabsFolderOverride: plainThisSave ? plainFolder : null,
+                waitForCloudCopy: true);
             txtLastCloudCopy.Text = $"Last cloud copy: {FormatCloudCopyTimestamp(_lastCloudSaveUtc)}";
             RefreshGlobalDirtyStatus();
         };

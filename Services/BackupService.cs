@@ -66,7 +66,7 @@ public sealed class BackupService
         {
             Directory.CreateDirectory(targetFolder);
             var targetPath = Path.Combine(targetFolder, Path.GetFileName(sourceBackupPath));
-            File.Copy(sourceBackupPath, targetPath, overwrite: true);
+            SafeFile.CopyUnlocked(sourceBackupPath, targetPath);
             return true;
         }
         catch

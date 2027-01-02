@@ -53,11 +53,9 @@ public partial class MainWindow
         => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,
             () => MessageBox.Show(this, message, "Noted", MessageBoxButton.OK, MessageBoxImage.Warning));
 
-    private void CopyLongTermNotesAndDocumentationToCloud(string cloudFolder)
+    /// <summary>Runs in the background. Returns a line for the log.</summary>
+    private string CopyLongTermNotesAndDocumentationToCloud(string backupFolder, string cloudFolder)
     {
-        SaveDirtyLongTermNotebooks();
-        SaveDirtyDocPackages();
-
         var copied = new List<string>();
         void Copy(string name, Func<int> copy)
         {
@@ -71,11 +69,11 @@ public partial class MainWindow
             }
         }
 
-        Copy("long-term notes", () => _longTermNotesService.CopyChanged(_backupFolder, cloudFolder));
-        Copy("documentation", () => _documentationService.CopyChanged(_backupFolder, cloudFolder));
+        Copy("long-term notes", () => _longTermNotesService.CopyChanged(backupFolder, cloudFolder));
+        Copy("documentation", () => _documentationService.CopyChanged(backupFolder, cloudFolder));
         Copy("closed tabs",
-            () => _settingsService.CopyFileIfExistsIfNewer(_backupFolder, cloudFolder, ClosedTabsFileName) ? 1 : 0);
-        AppendAppLog($"Cloud copying notes - {string.Join("; ", copied)}");
+            () => _settingsService.CopyFileIfExistsIfNewer(backupFolder, cloudFolder, ClosedTabsFileName) ? 1 : 0);
+        return $"Cloud copying notes - {string.Join("; ", copied)}";
     }
 
     /// <summary>Copies what the chosen extra files don't cover. The old folder is left as it is.</summary>

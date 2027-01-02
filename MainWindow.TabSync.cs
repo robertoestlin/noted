@@ -527,9 +527,15 @@ public partial class MainWindow
             .OrderBy(b => b.Line)
             .ToList();
 
-        var caret = Math.Min(doc.Editor.CaretOffset, newText.Length);
-        doc.Editor.Text = newText;
-        doc.Editor.CaretOffset = caret;
+        var caret = doc.Editor.TextArea.Caret;
+        var (caretLine, caretColumn) = (caret.Line, caret.Column);
+        ReplaceTextKeepingCaret(doc.Editor, newText);
+        // With changes both above and below the caret, follow the line it was on.
+        if (lineMap.TryGetValue(caretLine, out var newCaretLine) && newCaretLine <= doc.Editor.Document.LineCount)
+        {
+            var line = doc.Editor.Document.GetLineByNumber(newCaretLine);
+            doc.Editor.CaretOffset = Math.Min(line.Offset + caretColumn - 1, line.EndOffset);
+        }
         doc.CachedText = newText;
 
         SetHighlightedLines(doc, normalHl.Count > 0 ? normalHl : null, markDirty: false);

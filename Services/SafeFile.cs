@@ -63,13 +63,33 @@ public static class SafeFile
         var temporary = TemporaryPathFor(destinationPath);
         try
         {
-            File.Copy(sourcePath, temporary);
+            CopyUnlocked(sourcePath, temporary);
             MoveIntoPlace(temporary, destinationPath);
         }
         finally
         {
             TryDelete(temporary);
         }
+    }
+
+    /// <summary>
+    /// Copies a file without keeping the source open while the copy is written, so it can be saved again meanwhile
+    /// even if the destination is slow. The copy gets the time of the version that was read.
+    /// </summary>
+    public static void CopyUnlocked(string sourcePath, string destinationPath)
+    {
+        DateTime writtenUtc;
+        byte[] bytes;
+        using (var source = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        {
+            writtenUtc = File.GetLastWriteTimeUtc(sourcePath);
+            using var memory = new MemoryStream();
+            source.CopyTo(memory);
+            bytes = memory.ToArray();
+        }
+
+        File.WriteAllBytes(destinationPath, bytes);
+        File.SetLastWriteTimeUtc(destinationPath, writtenUtc);
     }
 
     public static bool SameContent(string a, string b)

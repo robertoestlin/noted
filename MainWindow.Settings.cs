@@ -1814,7 +1814,7 @@ public partial class MainWindow
                 var targetPath = Path.Combine(destinationImageFolder, Path.GetFileName(sourcePath));
                 if (!ShouldCopyByTimestampOrSize(sourcePath, targetPath))
                     continue;
-                File.Copy(sourcePath, targetPath, overwrite: true);
+                SafeFile.CopyUnlocked(sourcePath, targetPath);
                 copied++;
             }
 
@@ -1829,7 +1829,7 @@ public partial class MainWindow
                     var targetPath = Path.Combine(destinationDrawingsFolder, Path.GetFileName(sourcePath));
                     if (!ShouldCopyByTimestampOrSize(sourcePath, targetPath))
                         continue;
-                    File.Copy(sourcePath, targetPath, overwrite: true);
+                    SafeFile.CopyUnlocked(sourcePath, targetPath);
                     copied++;
                 }
             }
@@ -1879,7 +1879,7 @@ public partial class MainWindow
                 var dest = Path.Combine(toFolder, Path.GetFileName(path));
                 if (!ShouldCopyByTimestampOrSize(path, dest))
                     continue;
-                File.Copy(path, dest, overwrite: true);
+                SafeFile.CopyUnlocked(path, dest);
                 copied++;
             }
         }

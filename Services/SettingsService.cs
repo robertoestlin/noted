@@ -28,7 +28,7 @@ public sealed class SettingsService
 
         Directory.CreateDirectory(toFolder);
         var destinationPath = Path.Combine(toFolder, fileName);
-        File.Copy(sourcePath, destinationPath, overwrite: true);
+        SafeFile.CopyUnlocked(sourcePath, destinationPath);
     }
 
     /// <returns>True if a file was copied (source missing or dest older/different size).</returns>
@@ -43,7 +43,7 @@ public sealed class SettingsService
         if (!ShouldCopyByTimestampOrSize(sourcePath, destinationPath))
             return false;
 
-        File.Copy(sourcePath, destinationPath, overwrite: true);
+        SafeFile.CopyUnlocked(sourcePath, destinationPath);
         return true;
     }
 

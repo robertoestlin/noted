@@ -3766,6 +3766,70 @@ public partial class MainWindow : Window
         return builder.ToString();
     }
 
+    /// <summary>
+    /// Changes only the parts that differ, so the caret, selection, scroll position and line marks stay where they are.
+    /// Setting <see cref="TextEditor.Text"/> would reset all of them, and the undo history.
+    /// </summary>
+    private static void ReplaceTextKeepingCaret(TextEditor editor, string newText)
+    {
+        var document = editor.Document;
+        var oldText = document.Text;
+        if (string.Equals(oldText, newText, StringComparison.Ordinal))
+            return;
+
+        var oldLines = oldText.Split('\n');
+        var newLines = newText.Split('\n');
+        using (document.RunUpdate())
+        {
+            if (oldLines.Length != newLines.Length)
+            {
+                ReplaceDifference(0, oldText, newText);
+                return;
+            }
+
+            // From the end, so the offsets of the lines that are left don't change.
+            var offset = oldText.Length;
+            for (var i = oldLines.Length - 1; i >= 0; i--)
+            {
+                offset -= oldLines[i].Length;
+                ReplaceDifference(offset, oldLines[i], newLines[i]);
+                offset--;
+            }
+        }
+
+        void ReplaceDifference(int start, string before, string after)
+        {
+            var shortest = Math.Min(before.Length, after.Length);
+            var prefix = 0;
+            while (prefix < shortest && before[prefix] == after[prefix])
+                prefix++;
+            var suffix = 0;
+            while (suffix < shortest - prefix && before[^(suffix + 1)] == after[^(suffix + 1)])
+                suffix++;
+            if (prefix + suffix < Math.Max(before.Length, after.Length))
+                document.Replace(start + prefix, before.Length - prefix - suffix, after[prefix..^suffix]);
+        }
+    }
+
+    /// <summary>The clean-up done when saving is undone together with the last edit, not as a step of its own.</summary>
+    private static void ReplaceTextWithSavedText(TextEditor editor, string savedText)
+    {
+        var undoStack = editor.Document.UndoStack;
+        var hadUndo = undoStack.CanUndo;
+        undoStack.StartContinuedUndoGroup();
+        try
+        {
+            ReplaceTextKeepingCaret(editor, savedText);
+        }
+        finally
+        {
+            undoStack.EndUndoGroup();
+        }
+
+        if (!hadUndo && undoStack.CanUndo)
+            undoStack.ClearAll();
+    }
+
     private bool CopyCurrentTabToClipboard(bool includeAssignees)
     {
         var doc = GetActiveEditorTabDocument();
@@ -7671,7 +7735,8 @@ public partial class MainWindow : Window
         string? cloudBackupFolderOverride = null,
         bool persistCloudMetadata = true,
         bool? cloudPlainTabsEnabledOverride = null,
-        string? cloudPlainTabsFolderOverride = null)
+        string? cloudPlainTabsFolderOverride = null,
+        bool waitForCloudCopy = false)
     {
         try
         {
@@ -7681,32 +7746,9 @@ public partial class MainWindow : Window
             {
                 var originalText = doc.Editor.Text;
                 int preservedLineNumber = doc == activeDoc ? doc.Editor.TextArea.Caret.Line : 0;
-                // Replacing Editor.Text creates a new document and invalidates TextAnchors.
-                // Snapshot line-based state first so assignees/highlights survive normalization.
-                var assigneeSnapshot = GetLineAssigneeDetails(doc)
-                    .Where(pair => pair.Key > 0 && !string.IsNullOrWhiteSpace(pair.Value.Person))
-                    .Select(pair => new FileLineAssignee
-                    {
-                        Line = pair.Key,
-                        Person = pair.Value.Person,
-                        CreatedUtc = pair.Value.CreatedUtc
-                    })
-                    .ToList();
-                var highlightSnapshot = GetHighlightedLineNumbers(doc).OrderBy(line => line).ToList();
-                var criticalHighlightSnapshot = GetCriticalHighlightedLineNumbers(doc).OrderBy(line => line).ToList();
-
                 var normalizedText = RemoveTrailingWhitespacesExceptLine(originalText, preservedLineNumber);
                 normalizedText = UnifyMarkdownListBulletMarkersForSave(normalizedText, _saveBulletsAsMarker);
-                if (!string.Equals(originalText, normalizedText, StringComparison.Ordinal))
-                {
-                    int caretOffset = Math.Min(doc.Editor.CaretOffset, normalizedText.Length);
-                    doc.Editor.Text = normalizedText;
-                    doc.Editor.CaretOffset = caretOffset;
-                    SetHighlightedLines(doc, highlightSnapshot.Count > 0 ? highlightSnapshot : null, markDirty: false);
-                    SetCriticalHighlightedLines(doc, criticalHighlightSnapshot.Count > 0 ? criticalHighlightSnapshot : null, markDirty: false);
-                    SetLineAssignments(doc, assigneeSnapshot.Count > 0 ? assigneeSnapshot : null, markDirty: false);
-                }
-
+                ReplaceTextWithSavedText(doc.Editor, normalizedText);
                 doc.CachedText = normalizedText;
 
                 // Assign CreatedUtc for newly created/detected bullet lines so the timestamp
@@ -7810,7 +7852,8 @@ public partial class MainWindow : Window
                 cloudBackupFolderOverride,
                 persistCloudMetadata,
                 cloudPlainTabsEnabledOverride,
-                cloudPlainTabsFolderOverride);
+                cloudPlainTabsFolderOverride,
+                waitForCloudCopy);
 
             // Bundle save is the "real" save - clear dirty flags
             foreach (var doc in _docs.Values)
@@ -7877,64 +7920,34 @@ public partial class MainWindow : Window
 
     private void TrySaveCloudBackup(
         string justSavedBackupPath,
-        bool forceCloudBackup = false,
-        string? cloudBackupFolderOverride = null,
-        bool persistCloudMetadata = true,
-        bool? cloudPlainTabsEnabledOverride = null,
-        string? cloudPlainTabsFolderOverride = null)
+        bool forceCloudBackup,
+        string? cloudBackupFolderOverride,
+        bool persistCloudMetadata,
+        bool? cloudPlainTabsEnabledOverride,
+        string? cloudPlainTabsFolderOverride,
+        bool waitForCloudCopy)
     {
-        var cloudFolder = string.IsNullOrWhiteSpace(cloudBackupFolderOverride)
-            ? _cloudBackupFolder
-            : cloudBackupFolderOverride.Trim();
-
+        var usesOtherFolder = !string.IsNullOrWhiteSpace(cloudBackupFolderOverride);
+        var cloudFolder = usesOtherFolder ? cloudBackupFolderOverride!.Trim() : _cloudBackupFolder;
         if (string.IsNullOrWhiteSpace(cloudFolder)) return;
+
+        if (waitForCloudCopy)
+            WaitForCloudCopy();
+        else if (_cloudCopy != null)
+            return;
         if (!forceCloudBackup && !ShouldSaveCloudBackup()) return;
 
-        long sourceSizeBytes = GetFileSizeBytesOrZero(justSavedBackupPath);
-        var cloudCopyStopwatch = Stopwatch.StartNew();
-
-        if (!_backupService.TryCopyBackupToFolder(justSavedBackupPath, cloudFolder))
-        {
-            cloudCopyStopwatch.Stop();
-            AppendAppLog(
-                $"Cloud copy completed with failure in {cloudCopyStopwatch.ElapsedMilliseconds} ms. size={FormatSizeForLog(sourceSizeBytes)}, throughput={FormatThroughputForLog(sourceSizeBytes, cloudCopyStopwatch.Elapsed)}. source='{justSavedBackupPath}', target='{cloudFolder}'");
-            return;
-        }
-
-        CopyLongTermNotesAndDocumentationToCloud(cloudFolder);
-
-        // Sync sidecars (including noted.log) before appending lines for this run, so incremental copy compares pre-log snapshot.
-        var extraArtifacts = CopySelectedAdditionalBackupArtifacts(_backupFolder, cloudFolder);
-        AppendAppLog($"Cloud copy started. source='{justSavedBackupPath}', target='{cloudFolder}', manualCloudSave={forceCloudBackup}");
-        AppendAppLog($"Cloud copying additional files - {extraArtifacts.ToLogLine()}");
-
-        _lastCloudSaveUtc = DateTime.UtcNow;
-        _lastSaveIncludedCloudCopy = true;
-        if (persistCloudMetadata)
-            SaveWindowSettings();
-
-        cloudCopyStopwatch.Stop();
-        AppendAppLog(
-            $"Cloud copy completed successfully in {cloudCopyStopwatch.ElapsedMilliseconds} ms. size={FormatSizeForLog(sourceSizeBytes)}, throughput={FormatThroughputForLog(sourceSizeBytes, cloudCopyStopwatch.Elapsed)}. source='{justSavedBackupPath}', target='{cloudFolder}'");
-
-        var plainEnabled = cloudPlainTabsEnabledOverride
-            ?? (_cloudSyncTabsPlainTextAlsoDuringCloudSave && _cloudSyncTabsPlainTextEnabled);
-        var plainFolderRaw = cloudPlainTabsFolderOverride ?? _cloudSyncTabsPlainTextFolder;
-        if (!plainEnabled || string.IsNullOrWhiteSpace(plainFolderRaw))
-            return;
-
-        if (TrySyncPlainTextTabsOutstreamCore(plainFolderRaw))
-        {
-            try
-            {
-                var plainFolder = Path.GetFullPath(plainFolderRaw.Trim());
-                AppendAppLog($"Cloud plain-text tab sync completed. target='{plainFolder}'");
-            }
-            catch
-            {
-                AppendAppLog("Cloud plain-text tab sync completed.");
-            }
-        }
+        StartCloudCopy(
+            new CloudCopyRequest(
+                justSavedBackupPath,
+                _backupFolder,
+                cloudFolder,
+                forceCloudBackup,
+                usesOtherFolder,
+                persistCloudMetadata,
+                cloudPlainTabsEnabledOverride,
+                cloudPlainTabsFolderOverride),
+            waitForCloudCopy);
     }
 
     private static long GetFileSizeBytesOrZero(string path)
@@ -8566,10 +8579,11 @@ public partial class MainWindow : Window
         _pluginAlarmTimer.Stop();
         _backupHeartbeatTimer.Stop();
         _docSaveTimer.Stop();
+        WaitForCloudCopy();
         SaveWindowSettings();
         SaveStateConfigOnExit();
         if (!_sessionSaved)
-            SaveSession(updateStatus: false);
+            SaveSession(updateStatus: false, waitForCloudCopy: true);
         SaveDirtyLongTermNotebooks();
         SaveDirtyDocPackages();
     }
