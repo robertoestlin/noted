@@ -329,12 +329,6 @@ public sealed class ClosedTabEntry
     public DateTime? ClosedAtUtc { get; set; }
 }
 
-public sealed class SafePasteKeyRecord
-{
-    public string Identifier { get; set; } = string.Empty;
-    public string Key { get; set; } = string.Empty;
-}
-
 public sealed class StandupWeekdayTime
 {
     /// <summary>0 = Sunday … 6 = Saturday, matching <see cref="System.DayOfWeek"/>.</summary>
@@ -565,9 +559,6 @@ public sealed class WindowSettings
 
     /// <summary>Include <c>session-state.json</c> (default true).</summary>
     public bool? BackupAdditionalSessionState { get; set; }
-
-    /// <summary>Include <c>safe-paste.dat</c> (default false).</summary>
-    public bool? BackupAdditionalSafePaste { get; set; }
 
     /// <summary>Include <c>plugin-time-reports.json</c> (default true).</summary>
     public bool? BackupAdditionalTimeReports { get; set; }

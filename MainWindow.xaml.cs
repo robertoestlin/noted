@@ -103,7 +103,6 @@ public partial class MainWindow : Window
 
     internal const string SettingsFileName = "settings.json";
     internal const string SessionStateFileName = "session-state.json";
-    private const string SafePasteKeysFileName = "safe-paste-keys.json";
     private const string ClosedTabsFileName = "closed-tabs.json";
     private const string SearchFilesHistoryFileName = "plugin-search-files-history.json";
     private const string MongoSrvLookupHistoryFileName = "plugin-mongo-srv-lookup-history.json";
@@ -179,7 +178,6 @@ public partial class MainWindow : Window
     private bool _backupAdditionalIncludeTodoItems = true;
     private bool _backupAdditionalIncludeStateConfig = true;
     private bool _backupAdditionalIncludeSessionState = true;
-    private bool _backupAdditionalIncludeSafePaste;
     private bool _backupAdditionalIncludeTimeReports = true;
     private bool _backupAdditionalIncludeProjectLineCounter = true;
     private bool _backupAdditionalIncludeTaskPanel = true;
@@ -1376,6 +1374,8 @@ public partial class MainWindow : Window
 
         // Restore window position/size, then session
         LoadWindowSettings();
+        DeleteOldSafePasteFiles(_backupFolder);
+        DeleteOldSafePasteFiles(_cloudBackupFolder);
         SyncExternalBrowserLauncherPreference();
         MaybeStampLastNotedVersionAfterLoad();
         UpdateAlarmSnoozeStatus();

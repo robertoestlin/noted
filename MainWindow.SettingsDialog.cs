@@ -370,7 +370,6 @@ public partial class MainWindow
         var chkBackupAddTodos = new CheckBox { Content = "Todo items (todo-items.json)", IsChecked = _backupAdditionalIncludeTodoItems, Margin = new Thickness(0, 0, 0, 4) };
         var chkBackupAddStateConfig = new CheckBox { Content = "UI state (state-config.json)", IsChecked = _backupAdditionalIncludeStateConfig, Margin = new Thickness(0, 0, 0, 4) };
         var chkBackupAddSessionState = new CheckBox { Content = "Session (session-state.json)", IsChecked = _backupAdditionalIncludeSessionState, Margin = new Thickness(0, 0, 0, 4) };
-        var chkBackupAddSafePaste = new CheckBox { Content = "Safe paste (safe-paste.dat + keys)", IsChecked = _backupAdditionalIncludeSafePaste, Margin = new Thickness(0, 0, 0, 4) };
         var chkBackupAddTimeReports = new CheckBox { Content = "Time Reports (plugin-time-reports.json)", IsChecked = _backupAdditionalIncludeTimeReports, Margin = new Thickness(0, 0, 0, 4) };
         var chkBackupAddProjectLineCounter = new CheckBox { Content = "Project Line Counter (plugin-project-line-counter.json)", IsChecked = _backupAdditionalIncludeProjectLineCounter, Margin = new Thickness(0, 0, 0, 4) };
         var chkBackupAddTaskPanel = new CheckBox { Content = "Task panel (plugin-task-panel.json)", IsChecked = _backupAdditionalIncludeTaskPanel, Margin = new Thickness(0, 0, 0, 4) };
@@ -391,7 +390,6 @@ public partial class MainWindow
         additionalBackupPanel.Children.Add(chkBackupAddTodos);
         additionalBackupPanel.Children.Add(chkBackupAddStateConfig);
         additionalBackupPanel.Children.Add(chkBackupAddSessionState);
-        additionalBackupPanel.Children.Add(chkBackupAddSafePaste);
         additionalBackupPanel.Children.Add(chkBackupAddTimeReports);
         additionalBackupPanel.Children.Add(chkBackupAddProjectLineCounter);
         additionalBackupPanel.Children.Add(chkBackupAddTaskPanel);
@@ -2258,7 +2256,6 @@ public partial class MainWindow
             _backupAdditionalIncludeTodoItems = chkBackupAddTodos.IsChecked == true;
             _backupAdditionalIncludeStateConfig = chkBackupAddStateConfig.IsChecked == true;
             _backupAdditionalIncludeSessionState = chkBackupAddSessionState.IsChecked == true;
-            _backupAdditionalIncludeSafePaste = chkBackupAddSafePaste.IsChecked == true;
             _backupAdditionalIncludeTimeReports = chkBackupAddTimeReports.IsChecked == true;
             _backupAdditionalIncludeProjectLineCounter = chkBackupAddProjectLineCounter.IsChecked == true;
             _backupAdditionalIncludeTaskPanel = chkBackupAddTaskPanel.IsChecked == true;

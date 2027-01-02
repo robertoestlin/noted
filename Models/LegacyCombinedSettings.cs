@@ -13,8 +13,6 @@ public sealed class LegacyCombinedSettings
     public DateTime? PluginAlarmsSnoozedUntilLocal { get; set; }
     public double? AlarmPopupLeft { get; set; }
     public double? AlarmPopupTop { get; set; }
-    public List<SafePasteKeyRecord>? SafePasteKeyRecords { get; set; }
-    public List<string>? SafePasteKeys { get; set; }
     public StandupSettingsLegacy? Standup { get; set; }
 }
 

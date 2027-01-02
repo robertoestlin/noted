@@ -15,6 +15,9 @@ public partial class MainWindow
                 DefaultCloudBackupFolder(),
                 SettingsFileName);
 
+            // Before the snapshot, so they are not copied into it.
+            DeleteOldSafePasteFiles(probe.EffectiveBackupFolder);
+
             var current = NotedAppVersion.Current;
             var prevRaw = probe.LastNotedVersionOnDisk;
             var prevDisplay = string.IsNullOrWhiteSpace(prevRaw) ? "missing" : prevRaw.Trim();

@@ -51,8 +51,6 @@ public partial class MainWindow
             SaveSearchFilesHistory(opts);
             SaveMongoSrvLookupHistory(opts);
             SaveTodoItems(opts);
-            SaveSafePasteData(opts);
-            SaveSafePasteKeys(opts);
             SaveSessionState(opts);
             SaveStandupNotes(opts);
         }
@@ -112,7 +110,6 @@ public partial class MainWindow
             BackupAdditionalTodoItems = _backupAdditionalIncludeTodoItems,
             BackupAdditionalStateConfig = _backupAdditionalIncludeStateConfig,
             BackupAdditionalSessionState = _backupAdditionalIncludeSessionState,
-            BackupAdditionalSafePaste = _backupAdditionalIncludeSafePaste,
             BackupAdditionalTimeReports = _backupAdditionalIncludeTimeReports,
             BackupAdditionalProjectLineCounter = _backupAdditionalIncludeProjectLineCounter,
             BackupAdditionalTaskPanel = _backupAdditionalIncludeTaskPanel,
@@ -925,7 +922,6 @@ public partial class MainWindow
                 session = SessionStateMigration.FromLegacy(legacyCombined);
 
             ApplyEffectiveSessionState(session);
-            LoadSafePasteData(legacyCombined);
             LoadTimeReports();
             LoadSearchFilesHistory();
             LoadMongoSrvLookupHistory();
@@ -1207,7 +1203,6 @@ public partial class MainWindow
         _maxTodoTaskNameLength = DefaultMaxTodoTaskNameLength;
         _taskAreas = BuildDefaultTaskAreas();
         _currentTaskAreaId = DefaultTaskAreaId;
-        _safePasteSavedEntries.Clear();
         ResetStandupSettingsToDefaults();
         ResetComputerStatisticsSettingsToDefaults();
         _todoPanelVisible = true;
@@ -1219,7 +1214,6 @@ public partial class MainWindow
         _backupAdditionalIncludeTodoItems = true;
         _backupAdditionalIncludeStateConfig = true;
         _backupAdditionalIncludeSessionState = true;
-        _backupAdditionalIncludeSafePaste = false;
         _backupAdditionalIncludeTimeReports = true;
         _backupAdditionalIncludeProjectLineCounter = true;
         _backupAdditionalIncludeTaskPanel = true;
@@ -1400,7 +1394,6 @@ public partial class MainWindow
         _backupAdditionalIncludeTodoItems = state.BackupAdditionalTodoItems ?? true;
         _backupAdditionalIncludeStateConfig = state.BackupAdditionalStateConfig ?? true;
         _backupAdditionalIncludeSessionState = state.BackupAdditionalSessionState ?? true;
-        _backupAdditionalIncludeSafePaste = state.BackupAdditionalSafePaste ?? false;
         _backupAdditionalIncludeTimeReports = state.BackupAdditionalTimeReports ?? true;
         _backupAdditionalIncludeProjectLineCounter = state.BackupAdditionalProjectLineCounter ?? true;
         _backupAdditionalIncludeTaskPanel = state.BackupAdditionalTaskPanel ?? true;
@@ -1805,12 +1798,6 @@ public partial class MainWindow
     private bool CopySessionStateFileToBackupFolder(string fromFolder, string toFolder)
         => _settingsService.CopyFileIfExistsIfNewer(fromFolder, toFolder, SessionStateFileName);
 
-    private bool CopySafePasteDataFileToBackupFolder(string fromFolder, string toFolder)
-        => _settingsService.CopyFileIfExistsIfNewer(fromFolder, toFolder, SafePasteDataFileName);
-
-    private bool CopySafePasteKeysFileToBackupFolder(string fromFolder, string toFolder)
-        => _settingsService.CopyFileIfExistsIfNewer(fromFolder, toFolder, SafePasteKeysFileName);
-
     private int CopyImageFolderToBackupFolder(string fromFolder, string toFolder)
     {
         var copied = 0;
@@ -1912,7 +1899,6 @@ public partial class MainWindow
         public bool IncludeTodoItems { get; init; }
         public bool IncludeStateConfig { get; init; }
         public bool IncludeSessionState { get; init; }
-        public bool IncludeSafePaste { get; init; }
         public bool IncludeTimeReports { get; init; }
         public bool IncludeProjectLineCounter { get; init; }
         public bool IncludeTaskPanel { get; init; }
@@ -1929,7 +1915,6 @@ public partial class MainWindow
         public int TodoItemsFilesCopied { get; init; }
         public int StateConfigFilesCopied { get; init; }
         public int SessionStateFilesCopied { get; init; }
-        public int SafePasteFilesCopied { get; init; }
         public int TimeReportsFilesCopied { get; init; }
         public int ProjectLineCounterFilesCopied { get; init; }
         public int TaskPanelFilesCopied { get; init; }
@@ -1956,7 +1941,6 @@ public partial class MainWindow
             const string TagTodoItems = "Todo Items";
             const string TagStateConfig = "UI state";
             const string TagSessionState = "Session state";
-            const string TagSafePaste = "Safe Paste";
             const string TagTimeReports = "Time Reports";
             const string TagProjectLineCounter = "Project Line Counter";
             const string TagTaskPanel = "Task panel";
@@ -1966,7 +1950,7 @@ public partial class MainWindow
             const string TagMidiPaths = "MIDI Custom Songs Paths";
             const string TagImages = "Images";
 
-            var included = new List<string>(15);
+            var included = new List<string>(14);
             if (IncludeSettings)
                 included.Add($"{TagSettings}: {CopiesPhrase(SettingsFilesCopied)}");
             if (IncludeAppLog)
@@ -1979,8 +1963,6 @@ public partial class MainWindow
                 included.Add($"{TagStateConfig}: {CopiesPhrase(StateConfigFilesCopied)}");
             if (IncludeSessionState)
                 included.Add($"{TagSessionState}: {CopiesPhrase(SessionStateFilesCopied)}");
-            if (IncludeSafePaste)
-                included.Add($"{TagSafePaste}: {CopiesPhrase(SafePasteFilesCopied)}");
             if (IncludeTimeReports)
                 included.Add($"{TagTimeReports}: {CopiesPhrase(TimeReportsFilesCopied)}");
             if (IncludeProjectLineCounter)
@@ -2011,8 +1993,6 @@ public partial class MainWindow
                 excluded.Add(TagStateConfig);
             if (!IncludeSessionState)
                 excluded.Add(TagSessionState);
-            if (!IncludeSafePaste)
-                excluded.Add(TagSafePaste);
             if (!IncludeTimeReports)
                 excluded.Add(TagTimeReports);
             if (!IncludeProjectLineCounter)
@@ -2062,14 +2042,6 @@ public partial class MainWindow
         var sessionStateCopied = _backupAdditionalIncludeSessionState && CopySessionStateFileToBackupFolder(fromFolder, toFolder)
             ? 1
             : 0;
-        var safePasteCopied = 0;
-        if (_backupAdditionalIncludeSafePaste)
-        {
-            if (CopySafePasteDataFileToBackupFolder(fromFolder, toFolder))
-                safePasteCopied++;
-            if (CopySafePasteKeysFileToBackupFolder(fromFolder, toFolder))
-                safePasteCopied++;
-        }
         var timeReportsCopied = _backupAdditionalIncludeTimeReports && CopyTimeReportsFileToBackupFolder(fromFolder, toFolder)
             ? 1
             : 0;
@@ -2116,7 +2088,6 @@ public partial class MainWindow
             IncludeTodoItems = _backupAdditionalIncludeTodoItems,
             IncludeStateConfig = _backupAdditionalIncludeStateConfig,
             IncludeSessionState = _backupAdditionalIncludeSessionState,
-            IncludeSafePaste = _backupAdditionalIncludeSafePaste,
             IncludeTimeReports = _backupAdditionalIncludeTimeReports,
             IncludeProjectLineCounter = _backupAdditionalIncludeProjectLineCounter,
             IncludeTaskPanel = _backupAdditionalIncludeTaskPanel,
@@ -2131,7 +2102,6 @@ public partial class MainWindow
             TodoItemsFilesCopied = todoCopied,
             StateConfigFilesCopied = stateConfigCopied,
             SessionStateFilesCopied = sessionStateCopied,
-            SafePasteFilesCopied = safePasteCopied,
             TimeReportsFilesCopied = timeReportsCopied,
             ProjectLineCounterFilesCopied = projectLineCounterCopied,
             TaskPanelFilesCopied = taskPanelCopied,
