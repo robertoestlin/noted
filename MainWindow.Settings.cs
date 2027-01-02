@@ -80,6 +80,8 @@ public partial class MainWindow
             ShortcutGoToLine = _shortcutGoToLine,
             ShortcutGoToTab = _shortcutGoToTab,
             ShortcutMidiPlayer = _shortcutMidiPlayer,
+            ShortcutCheckSpelling = _shortcutCheckSpelling,
+            SpellingWords = _spellingWords,
             MidiPlayerVolumePercent = _midiPlayerVolumePercent,
             Theme = _theme,
             SelectedLineColor = ColorToHex(_selectedLineColor),
@@ -1158,6 +1160,8 @@ public partial class MainWindow
         _shortcutGoToLine = DefaultShortcutGoToLine;
         _shortcutGoToTab = DefaultShortcutGoToTab;
         _shortcutMidiPlayer = DefaultShortcutMidiPlayer;
+        _shortcutCheckSpelling = DefaultShortcutCheckSpelling;
+        _spellingWords = [];
         _midiPlayerVolumePercent = DefaultMidiPlayerVolumePercent;
         _uptimeHeartbeatSeconds = DefaultUptimeHeartbeatSeconds;
         _writeUptimeHeartbeatInNoted = true;
@@ -1376,6 +1380,7 @@ public partial class MainWindow
         _showInlineImages = state.ShowInlineImages;
         _renderSpreadsheet = state.RenderSpreadsheet ?? true;
         _fancyBulletStyle = ParseFancyBulletStyle(state.FancyBulletStyle);
+        _spellingWords = NormalizeSpellingWords(state.SpellingWords);
         UpdateViewMenuChecks();
 
         var loadedUsers = NormalizeUsers(state.UserProfiles);
@@ -1539,6 +1544,8 @@ public partial class MainWindow
             _shortcutGoToTab = state.ShortcutGoToTab!.Trim();
         if (TryParseKeyGesture(state.ShortcutMidiPlayer, out _))
             _shortcutMidiPlayer = state.ShortcutMidiPlayer!.Trim();
+        if (TryParseKeyGesture(state.ShortcutCheckSpelling, out _))
+            _shortcutCheckSpelling = state.ShortcutCheckSpelling!.Trim();
     }
 
     private void ApplyThemeColorsFromSettings(WindowSettings state)

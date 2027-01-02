@@ -500,6 +500,9 @@ public sealed class WindowSettings
     public string ShortcutGoToLine { get; set; } = "Ctrl+G";
     public string ShortcutGoToTab { get; set; } = "Ctrl+P";
     public string ShortcutMidiPlayer { get; set; } = "Ctrl+M";
+    public string ShortcutCheckSpelling { get; set; } = "F7";
+    /// <summary>Words the spellcheck should accept, added by the user.</summary>
+    public List<string>? SpellingWords { get; set; }
     /// <summary>0–100; null means default (full).</summary>
     public int? MidiPlayerVolumePercent { get; set; }
     /// <summary>"Light" or "Dark". Missing in older settings, which means light.</summary>

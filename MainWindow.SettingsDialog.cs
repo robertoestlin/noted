@@ -842,6 +842,13 @@ public partial class MainWindow
         var txtShortcutMidiPlayer = new TextBox { Text = _shortcutMidiPlayer, Margin = new Thickness(0, 4, 0, 8) };
         shortkeysPanel.Children.Add(txtShortcutMidiPlayer);
 
+        var txtShortcutCheckSpelling = new TextBox { Text = _shortcutCheckSpelling, Margin = new Thickness(0, 4, 0, 8) };
+        if (IsSpellCheckAvailable)
+        {
+            shortkeysPanel.Children.Add(new TextBlock { Text = "Check spelling:" });
+            shortkeysPanel.Children.Add(txtShortcutCheckSpelling);
+        }
+
         shortkeysPanel.Children.Add(new TextBlock
         {
             Text = "These can't be changed:",
@@ -1858,6 +1865,28 @@ public partial class MainWindow
         drawingPanel.Children.Add(drawingGrid);
 
 
+        var spellingPanel = new StackPanel { Margin = new Thickness(12) };
+        var txtSpellingWords = new TextBox
+        {
+            Text = string.Join(Environment.NewLine, _spellingWords),
+            AcceptsReturn = true,
+            Height = 260,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+        spellingPanel.Children.Add(new TextBlock
+        {
+            Text = IsSpellCheckAvailable
+                ? $"Press {GestureDisplayText(_shortcutCheckSpelling)} or right-click > Check Spelling to check the selected text, or the whole page if nothing is selected. Nothing is checked while you type."
+                : "English spellchecking isn't installed in Windows, so Noted can't check spelling.",
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 12)
+        });
+        if (IsSpellCheckAvailable)
+        {
+            spellingPanel.Children.Add(new TextBlock { Text = "Your words, one on each line. They are never marked as mistakes:", Margin = new Thickness(0, 0, 0, 4) });
+            spellingPanel.Children.Add(txtSpellingWords);
+        }
+
         void AddTab(string header, UIElement content) => tabControl.Items.Add(new TabItem
         {
             Header = header,
@@ -1872,6 +1901,7 @@ public partial class MainWindow
         AddTab("Task Panel", taskPanelTab);
         AddTab("Documentation", documentationPanel);
         AddTab("Drawing", drawingPanel);
+        AddTab("Spelling", spellingPanel);
         AddTab("Backup", backupPanel);
         AddTab("Sync", syncPanel);
         AddTab("Heartbeat", heartbeatPanel);
@@ -2104,7 +2134,8 @@ public partial class MainWindow
                 ("Highlight line as critical", txtShortcutToggleCriticalHighlight),
                 ("Go to line", txtShortcutGoToLine),
                 ("Go to tab", txtShortcutGoToTab),
-                ("MIDI Player", txtShortcutMidiPlayer)
+                ("MIDI Player", txtShortcutMidiPlayer),
+                .. IsSpellCheckAvailable ? [("Check spelling", txtShortcutCheckSpelling)] : Array.Empty<(string, TextBox)>()
             ];
             var usedKeys = new Dictionary<(System.Windows.Input.Key, System.Windows.Input.ModifierKeys), string>();
             foreach (var (keys, _) in FixedShortcuts)
@@ -2291,6 +2322,8 @@ public partial class MainWindow
             _shortcutGoToLine = txtShortcutGoToLine.Text.Trim();
             _shortcutGoToTab = txtShortcutGoToTab.Text.Trim();
             _shortcutMidiPlayer = txtShortcutMidiPlayer.Text.Trim();
+            _shortcutCheckSpelling = txtShortcutCheckSpelling.Text.Trim();
+            _spellingWords = NormalizeSpellingWords(txtSpellingWords.Text.Split('\n'));
             _theme = AppTheme.Normalize(cmbTheme.SelectedItem as string);
             _selectedLineColor = selectedLineColor;
             _highlightedLineColor = highlightedLineColor;

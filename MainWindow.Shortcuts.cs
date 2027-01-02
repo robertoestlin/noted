@@ -40,6 +40,7 @@ public partial class MainWindow
             ("Go to the previous or next result, in the Find window", "Up / Down"),
             ("Go to line", GestureDisplayText(_shortcutGoToLine)),
             ("Insert date and time", "F5"),
+            ("Check spelling", IsSpellCheckAvailable ? GestureDisplayText(_shortcutCheckSpelling) : "None"),
             ("Move line up or down", "Alt+Up / Alt+Down"),
             ($"Move the cursor {ControlArrowLineJump} lines", "Ctrl+Up / Ctrl+Down"),
             ("Add blank lines at the end", GestureDisplayText(_shortcutAddBlankLines)),

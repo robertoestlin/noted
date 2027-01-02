@@ -1350,6 +1350,7 @@ public partial class MainWindow : Window
         MainTabControl.AllowDrop = true;
         MainTabControl.DragOver += MainTabControl_DragOver;
         MainTabControl.Drop += MainTabControl_Drop;
+        InitializeSpellCheck();
         PreviewKeyDown += MainWindow_PreviewKeyDown;
         Deactivated += (_, _) => EndSelectionCursorClip();
         LocationChanged += (_, _) => RefreshSelectionCursorClipBounds();
@@ -2546,6 +2547,9 @@ public partial class MainWindow : Window
         var moveSelectionItem = new MenuItem { Header = "Move Selection To" };
         moveSelectionItem.Items.Add(new MenuItem { Header = "(Loading...)", IsEnabled = false });
         moveSelectionItem.SubmenuOpened += (_, _) => PopulateTransferMenu(moveSelectionItem, editor, moveSelection: true);
+        var checkSpellingItem = new MenuItem { Header = "Check Spelling" };
+        checkSpellingItem.Click += (_, _) => CheckSpelling(editor);
+        var spellingSuggestionItems = new List<Control>();
         var assignLineOwnerItem = new MenuItem { Header = "Assign Selected Line(s)..." };
         assignLineOwnerItem.Click += (_, _) => AssignSelectedLines(editor);
         var clearLineOwnerItem = new MenuItem { Header = "Clear Selected Line Assignment(s)" };
@@ -2593,6 +2597,7 @@ public partial class MainWindow : Window
         menu.Items.Add(formatJsonKeepOriginalItem);
         menu.Items.Add(copySelectionItem);
         menu.Items.Add(moveSelectionItem);
+        menu.Items.Add(checkSpellingItem);
         var sepAfterTransfer = new Separator();
         menu.Items.Add(sepAfterTransfer);
         menu.Items.Add(copyImageItem);
@@ -2611,6 +2616,9 @@ public partial class MainWindow : Window
         {
             openedBelowText = _editorRightClickBelowText;
             _editorRightClickBelowText = false;
+            checkSpellingItem.Visibility = IsSpellCheckAvailable ? Visibility.Visible : Visibility.Collapsed;
+            checkSpellingItem.InputGestureText = GestureDisplayText(_shortcutCheckSpelling);
+            UpdateSpellingSuggestionItems(menu, editor, spellingSuggestionItems, openedBelowText);
             bool hasSelection = !string.IsNullOrEmpty(editor.SelectedText);
             bool docMode = _appMode == AppMode.Documentation;
             bool shortTerm = _appMode == AppMode.ShortTerm;
@@ -5826,6 +5834,7 @@ public partial class MainWindow : Window
         AddShortcutBinding(DefaultShortcutSwitchToPreviousTab, SwitchToPreviousTabCommand);
         AddShortcutBinding(DefaultShortcutToggleTodoPanel, ToggleTodoPanelCommand);
         AddShortcutBinding(_shortcutMidiPlayer, ToggleMidiPlayerCommand);
+        AddShortcutBinding(_shortcutCheckSpelling, CheckSpellingCommand);
         AddShortcutBinding(DefaultShortcutFakeSave, FakeSaveCommand);
         UpdateMenuShortcutTexts();
     }

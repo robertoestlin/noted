@@ -11,6 +11,7 @@ Noted is a tab-based text editor for quick notes, with room for the ones you wan
 - **Documentation:** packages of pages with text, images and code snippets. Each package is saved as one file.
 - **Drawings:** boxes, arrows, databases and more, placed right in the text. Export them as SVG or PNG for books and e-books.
 - **Search:** find text in the current tab, all tabs or all three workspaces with Ctrl+F.
+- **Spellcheck:** check the English spelling of a page or the selected text with F7. It works offline, and only when you ask.
 - **Task panel:** your todo list beside the notes.
 - **Tools:** alarms, standup notes, time reports, file search, JSON and JWT tools, DNS lookups, a password generator, a MIDI player and more in the Plugins menu.
 - **Safe notes:** the last 100 saves are kept, closed tabs and deleted pages can be restored, and an extra copy can go to a cloud folder.
