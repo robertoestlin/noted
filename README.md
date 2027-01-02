@@ -24,7 +24,7 @@ Switch between the three kinds of notes with Win+1, Win+2 and Win+3. All shortcu
 Noted runs on Windows. Either:
 
 - Download the newest `Noted-<version>.exe` from [`dist/win-x64`](dist/win-x64) and start it. Nothing needs to be installed.
-- Or build it yourself: install the .NET 9 SDK, clone this repository and run `dotnet run` in its folder.
+- Or build it yourself: install the .NET 10 SDK, clone this repository and run `dotnet run` in its folder.
 
 ## Where your notes are stored
 

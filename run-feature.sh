@@ -14,7 +14,7 @@ fi
 
 NAME="${BRANCH//\//-}"
 EXE="Noted-${NAME}.exe"
-OUTDIR="${ROOT}/bin/Debug/net9.0-windows"
+OUTDIR="${ROOT}/bin/Debug/net10.0-windows"
 DATA="C:\\tools\\backup\\noted-test\\${NAME}"
 
 # /init starts Windows programs even when WSL can't run an .exe directly.

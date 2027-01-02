@@ -1,6 +1,6 @@
 # Build
 
-Targets `net9.0-windows`. WSL's `dotnet` is 8.x and won't build it — use the Windows SDK:
+Targets `net10.0-windows`. WSL's own `dotnet` is 9.x and won't build it — use the Windows SDK:
 
 ```
 '/mnt/c/Program Files/dotnet/dotnet.exe' build Noted.csproj -c Debug
@@ -11,7 +11,7 @@ Targets `net9.0-windows`. WSL's `dotnet` is 8.x and won't build it — use the W
 Build first, then launch the exe detached from WSL:
 
 ```
-cd /mnt/c/git/Noted/bin/Debug/net9.0-windows
+cd /mnt/c/git/Noted/bin/Debug/net10.0-windows
 setsid nohup /init "$PWD/Noted.exe" Noted.exe >/dev/null 2>&1 &
 ```
 

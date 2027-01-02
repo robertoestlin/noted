@@ -18,7 +18,7 @@ A new song must satisfy ALL of the following:
 4. **Filename**: `Category - Song Name.mid` (ASCII only, no diacritics)
 5. **Generator entry**: a `make_xxx()` function and a row in the `CATEGORIES` dict
 6. **Generator-only**: never modify or regenerate the third-party Bach / Mozart / Albéniz transcriptions
-7. **Build verified**: `dotnet build` passes; the new file appears under `bin/Debug/net9.0-windows/Plugins/resources/midi/`
+7. **Build verified**: `dotnet build` passes; the new file appears under `bin/Debug/net10.0-windows/Plugins/resources/midi/`
 
 ---
 
@@ -217,7 +217,7 @@ When adding a new genre, pick a clean single-word key (e.g. `latin`, `electronic
    ```bash
    dotnet build Noted.csproj -c Debug -nologo
    ```
-   The new `.mid` file should appear in `bin/Debug/net9.0-windows/Plugins/resources/midi/` automatically (no csproj change needed; the `<Content Include="Plugins\resources\midi\*.mid">` glob picks up new files).
+   The new `.mid` file should appear in `bin/Debug/net10.0-windows/Plugins/resources/midi/` automatically (no csproj change needed; the `<Content Include="Plugins\resources\midi\*.mid">` glob picks up new files).
 
 ---
 

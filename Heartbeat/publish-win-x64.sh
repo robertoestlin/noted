@@ -8,11 +8,18 @@ OUTDIR="../dist/${RID}"
 BASE_EXE="Heartbeat.exe"
 OUT_BIN="Heartbeat.bin"
 
+# WSL: use the Windows SDK, started with /init since WSL can't always run an .exe directly.
+# Git Bash on Windows doesn't need this.
+DOTNET=(dotnet)
+if command -v wslpath >/dev/null 2>&1; then
+  DOTNET=(/init "/mnt/c/Program Files/dotnet/dotnet.exe" dotnet)
+fi
+
 echo "Publishing ${PROJECT} to ${OUTDIR} ..."
 
 mkdir -p "${OUTDIR}"
 
-dotnet publish "${PROJECT}" \
+"${DOTNET[@]}" publish "${PROJECT}" \
   -c "${CONFIG}" \
   -r "${RID}" \
   --self-contained true \
