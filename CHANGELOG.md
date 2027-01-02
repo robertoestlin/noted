@@ -20,7 +20,8 @@
 - Settings has a clearer order and plainer text. If a value is wrong, Noted names it and takes you to it.
 - Smileys, styled tags and spreadsheets can be turned on and off.
 - Point at the status bar to see what Ln, Col, B, S, U and C mean.
-- In new installs the task panel is open, Fredagsparty is off and long-term notes start with an empty notebook. Fredagsparty is only shown in short-term notes.
+- The status bar only shows the number of bullets when the tab has any.
+- In new installs the task panel is open, bullet symbols are shown, Fredagsparty is off and long-term notes start with an empty notebook. Fredagsparty is only shown in short-term notes.
 - The Edit menu and the shortcuts work on the page you see in long-term notes and documentation.
 
 ### Images and drawings in the text

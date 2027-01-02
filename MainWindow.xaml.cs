@@ -8471,6 +8471,9 @@ public partial class MainWindow : Window
             ? $"Col {caret.Column} ({selectionLength} selected)"
             : $"Col {caret.Column}";
         StatusBullets.Text = $"B {bulletCount}";
+        var bulletVisibility = bulletCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+        StatusBulletsItem.Visibility = bulletVisibility;
+        StatusBulletsSeparator.Visibility = bulletVisibility;
     }
 
     private static int CountBulletsAtLineStart(string text)

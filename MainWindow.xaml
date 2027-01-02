@@ -183,10 +183,10 @@
                         <TextBlock x:Name="StatusColumn" Text="Col 1" MinWidth="50"/>
                     </StatusBarItem>
                     <Separator/>
-                    <StatusBarItem>
-                        <TextBlock x:Name="StatusBullets" Text="B 0"/>
+                    <StatusBarItem x:Name="StatusBulletsItem" Visibility="Collapsed">
+                        <TextBlock x:Name="StatusBullets" Text=""/>
                     </StatusBarItem>
-                    <Separator/>
+                    <Separator x:Name="StatusBulletsSeparator" Visibility="Collapsed"/>
                     <StatusBarItem>
                         <TextBlock x:Name="StatusUnsavedDot" Text=""/>
                     </StatusBarItem>
