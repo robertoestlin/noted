@@ -45,6 +45,7 @@ Use `head -2` or more when the user mentions several. The date and time are in t
 
 - Always make changes on a feature branch, never directly on `main`. Give it a short name that says what it is about.
 - Give each feature its own git worktree (`git worktree add --no-track ../Noted-<branch> -b <branch> origin/main`), beside the main folder and not inside it. Use `-` instead of `/` in branch names.
+- Check for new commits on `main` both when starting a feature and every time you continue on one, meaning at each new prompt about an existing feature branch, before changing anything. Run `git fetch` and `git log HEAD..origin/main` in its worktree. If there are new commits, commit any unfinished work, merge `origin/main` into the branch, resolve conflicts, check that it builds, and tell the user briefly what came in.
 - Commit and push milestones to the feature branch as you go, without asking. A milestone is a step that builds without errors and has been tried in the app when it changes something visible.
 - Never merge a branch or push to `main` without asking first.
 - Before merging, run `git fetch` and check `git log HEAD..origin/main`. If `main` has new commits, merge them into the branch, resolve conflicts there, and build and test again.
